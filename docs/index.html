@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>From Clean Demos to Cluttered Scenes: Training and Benchmarking a Bimanual VLA on RoboTwin 2.0</title>
+  <meta name="description" content="Closed-loop control modeling, clean-only two-stage post-training, and 8,000-rollout benchmark calibration of a 6B LingBot-VLA 2.0 policy on RoboTwin 2.0." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="static/css/style.css" />
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#" class="brand">
+        <span class="brand-dot"></span>
+        <span>Clean-VLA × RoboTwin 2.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#overview">Overview</a>
+        <a href="#control-loop">Control Loop</a>
+        <a href="#curriculum">Curriculum</a>
+        <a href="#benchmark">Benchmark &amp; Audit</a>
+        <a href="#reproduce">Artifacts</a>
+        <a href="#bibtex">BibTeX</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero" id="top">
+    <div class="container">
+      <div class="venue-pill">
+        <span>CCC 2027 Submission</span>
+        <span>·</span>
+        <span>Ant LingBot Embodied VLA Challenge (6th / 15 Finalists)</span>
+      </div>
+
+      <h1 class="hero-title">
+        From Clean Demos to Cluttered Scenes: Training and Benchmarking a Bimanual VLA on RoboTwin&nbsp;2.0
+      </h1>
+
+      <!-- TODO: Update author / advisor list before turning showcase repository public -->
+      <div class="authors">
+        Junhao Liu<sup>1*</sup>, &nbsp; Yixia Yu<sup>2*</sup>
+      </div>
+      <div class="affiliations">
+        <sup>1</sup>Shanghai Jiao Tong University &nbsp;&nbsp;&middot;&nbsp;&nbsp;
+        <sup>2</sup>New York University Shanghai
+      </div>
+      <div class="author-note">
+        <sup>*</sup>Equal contribution. Click any figure to zoom.
+      </div>
+
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="paper/main_control_8p.pdf" target="_blank" rel="noopener">
+          <span>📄</span> Paper PDF (8 Pages)
+        </a>
+        <a class="btn" href="#reproduce">
+          <span>💻</span> Code &amp; Configs
+        </a>
+        <a class="btn" href="#benchmark">
+          <span>📊</span> 8,000-Rollout Audit
+        </a>
+        <button class="btn btn-accent" data-copy-target="bibtex-code" type="button">
+          <span>📋</span> Copy BibTeX
+        </button>
+      </div>
+
+      <!-- Key Quantitative Metrics Strip -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-value emerald">82.22% / 57.26%</div>
+          <div class="kpi-label">Official Retest (C2C / C2R)</div>
+          <div class="kpi-sub">69.74% mean · Rank 6th of 15 finalists</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value accent">83.00% / 58.68%</div>
+          <div class="kpi-label">80-Ep Local Calibration</div>
+          <div class="kpi-sub">8,000 rollouts across 50 RoboTwin 2.0 tasks</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value amber">+6.73 pp C2R Bias</div>
+          <div class="kpi-label">10-Episode Screening Prefix</div>
+          <div class="kpi-sub">65.40% vs. 58.675% (0/5,000 pool draws)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value">47.2% Seed Mismatch</div>
+          <div class="kpi-label">Episode-Index Alignment</div>
+          <div class="kpi-sub">+7.21 pp Stage-2 C2R lift on locked seeds</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Abstract & Key Contributions -->
+  <section class="section" id="overview">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-eyebrow">Abstract &amp; Motivation</span>
+        <h2 class="section-title">Bridging Closed-Loop Control, Clean-Only Transfer, and Evaluation Reliability</h2>
+      </div>
+
+      <div class="abstract-box">
+        <p>
+          How should a vision-language-action (VLA) policy be modeled as a closed-loop dual-arm controller, how well does clean-only post-training transfer to randomized scenes, and how reliably can short evaluations estimate that performance? Under the RoboTwin&nbsp;2.0 challenge constraint, policies are post-trained strictly on <strong>2,500 clean demonstrations across 50 tasks</strong> (zero randomized trajectories) and screened locally before independent organizer retesting.
+        </p>
+        <p>
+          We analyze our 6B LingBot-VLA&nbsp;2.0 submission (<code>22k+8k</code>) on the 250&nbsp;Hz Aloha-AgileX plant across <strong>8,000 local rollouts</strong>, two continuations, and the official retest. Two-stage clean-only training with spectral/pixel regularization, wrist dropout, uniform task sampling, and motion-weighted frame sampling reached <strong>82.22% C2C / 57.26% C2R</strong> in organizer retesting, closely tracking our 80-episode calibration (<strong>83.00% / 58.675%</strong>). In contrast, 10-episode prefixes overstated C2R at <strong>65.40%</strong> (+6.73&nbsp;pp), and naive episode-index comparisons mismatched scene seeds up to <strong>47.2%</strong>.
+        </p>
+      </div>
+
+      <div class="grid-3" style="margin-top: 1.75rem;">
+        <div class="pillar-card">
+          <span class="pillar-badge">Contribution 1</span>
+          <h3>Closed-Loop VLA Modeling</h3>
+          <p>Formalizes the Aloha-AgileX 14-DoF plant (250&nbsp;Hz), unclipped <code>q01/q99</code> scaling, Qwen3-VL prefix KV caching, 10-step explicit Euler ODE integration, and 50-row open-loop chunk delay.</p>
+        </div>
+        <div class="pillar-card">
+          <span class="pillar-badge">Contribution 2</span>
+          <h3>Clean-Only 2-Stage Recipe</h3>
+          <p>Transfers a 6B VLA across 50 tasks with <strong>zero randomized demos</strong> via Fourier amplitude modulation, 40% wrist-camera dropout, uniform task sampling, and motion-weighted frames.</p>
+        </div>
+        <div class="pillar-card">
+          <span class="pillar-badge">Contribution 3</span>
+          <h3>Budget &amp; Seed Audit</h3>
+          <p>Quantifies recurring 10-episode C2R overestimation across 3 checkpoints and shows expert retry skipping silently desynchronizes episode-index pairing on nearly half of rollouts.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Control Loop & Embodiment -->
+  <section class="section section-alt" id="control-loop">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-eyebrow">System &amp; Control Formulation</span>
+        <h2 class="section-title">Aloha-AgileX Embodiment &amp; Multi-Rate Closed-Loop Chain</h2>
+        <p class="section-subtitle">
+          Rather than treating the VLA as a black box, we model the exact kinematic transforms, quantile normalization invariants, KV-cached flow-matching ODE, and intra-chunk open-loop feedback delay on the 250&nbsp;Hz physics plant.
+        </p>
+      </div>
+
+      <div class="figure-frame" style="margin-bottom: 1.5rem;">
+        <img src="static/images/fig0_control_loop.png" alt="Closed-loop VLA-to-actuator control architecture on RoboTwin 2.0" />
+        <div class="figure-caption">
+          <strong>Figure 1 — Closed-loop VLA-to-actuator control architecture.</strong> At each replanning instant <code>t_k = kH</code> (<code>H = 50</code>), tri-camera RGB frames, normalized 14-DoF states, and instruction <code>ℓ</code> pass through one Qwen3-VL prefix pass to cache keys/values <code>K_k</code>. A 36-layer MoE action expert runs 10 explicit Euler steps (<code>Δτ = -0.1</code>) to emit a 50-row absolute joint setpoint chunk executed open-loop via TOPP-timed segments on SAPIEN at 250&nbsp;Hz.
+        </div>
+      </div>
+
+      <div class="grid-asymmetric">
+        <div class="figure-frame">
+          <img src="static/images/fig_embodiment.png" alt="Aloha-AgileX dual-arm embodiment and tri-camera coordinate coupling" />
+          <div class="figure-caption">
+            <strong>Figure 2 — Dual-arm embodiment &amp; tri-camera coupling.</strong> (a) Fixed-base <code>aloha-agilex</code> station with overhead and wrist D435 cameras (render adapted from <code>RoboTwin-Platform/doc</code>, CC BY-NC 4.0). (b) Forward kinematics linking 14-DoF states <code>s_t</code> to head and wrist camera frames.
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top: 0;">Verified Runtime &amp; Plant Specifications</h3>
+          <ul class="spec-list">
+            <li><strong>Platform &amp; State Space:</strong> Dual 6-DoF arms + dual 1-DoF grippers (<code>14-DoF</code> absolute targets, <code>subtract_state=False</code>, padded to 55 channels with binary action mask).</li>
+            <li><strong>Clean-Only Quantile Bounds:</strong> Unclipped <code>bounds_99_woclip</code> computed over <strong>549,787</strong> clean frames (arm span <code>1.185–4.017 rad</code>, gripper <code>[0.0, 1.0]</code>; SHA-256 verified at startup).</li>
+            <li><strong>Tri-Camera Coupling:</strong> Native <code>320×240</code> RGB (<code>FOV_y = 37°</code>), resized to <code>256×256</code>. Under wrist occlusion or Stage-2 dropout, wrist-to-object alignment relies on base-frame <code>I^top</code> + FK.</li>
+            <li><strong>Flow-Matching ODE:</strong> Qwen3-VL prefix + 36-layer MoE action expert (top-4 of 32 routed + 1 shared expert, <code>L1_fm</code> loss) integrated deterministically in FP32 (<code>10 Euler steps</code>).</li>
+            <li><strong>Multi-Rate Delay Trade-off:</strong> Chunking (<code>H = 50</code>) amortizes 6B inference, but contact forces or shifted table height under <code>ξ ≠ 0</code> propagate open-loop until <code>t_{k+1}</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Clean-Only Curriculum & Augmentation Comparison -->
+  <section class="section" id="curriculum">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-eyebrow">Post-Training Curriculum</span>
+        <h2 class="section-title">Two-Stage Clean-Only Adaptation (Zero Randomized Demos)</h2>
+        <p class="section-subtitle">
+          Starting from the 6B LingBot-VLA 2.0 base model, all 30,000 optimization steps train strictly on 2,500 clean demonstrations (50 tasks × 50 trajectories) on 4×B200 GPUs (14.39&nbsp;h active training).
+        </p>
+      </div>
+
+      <div class="figure-frame" style="margin-bottom: 1.5rem;">
+        <img src="static/images/fig1_pipeline_and_aug.png" alt="Two-stage clean-only training pipeline and augmentation comparison" />
+        <div class="figure-caption">
+          <strong>Figure 3 — Clean-only two-stage post-training pipeline.</strong> Stage 1 (<code>22k</code> steps, Muon <code>1e-4 → 5e-5</code>) adapts to all 50 tasks with whitelist pixel perturbations and seen prompt swapping. Stage 2 (<code>+8k</code> steps, <code>2e-5 → 5e-6</code>) adds RGB Fourier amplitude modulation (<code>p_gate=0.95</code>, <code>p_cam=0.68</code>), 40% wrist-view dropout (20% single, 20% both), uniform task sampling (<code>1/50</code>), and motion-weighted frames (<code>0.3</code> if <code>||u_t - s_t||_2 &lt; 10^-3</code>). Frozen MoRGBD &amp; DINO-Video teachers observe the top view pre-Fourier.
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
+          <div>
+            <h3 style="margin: 0;">Interactive Visual Inspection: Stage 1 vs. Stage 2 Augmentations</h3>
+            <p style="margin: 0.25rem 0 0; font-size: 0.88rem; color: var(--muted);">
+              Toggle between actual recorded training inputs across the three camera views (<code>cam_high</code>, <code>cam_left_wrist</code>, <code>cam_right_wrist</code>).
+            </p>
+          </div>
+          <div class="aug-switcher" role="tablist" aria-label="Augmentation Stage Toggle">
+            <button class="aug-btn active" data-aug="aug-stage1" type="button">Stage 1: Whitelist (22k)</button>
+            <button class="aug-btn" data-aug="aug-stage2" type="button">Stage 2: Strong + Fourier + Dropout (+8k)</button>
+          </div>
+        </div>
+
+        <div id="aug-stage1" class="aug-stage-panel active">
+          <div class="figure-frame" style="padding: 0.75rem;">
+            <img src="static/images/aug_stage1_whitelist.jpg" alt="Stage 1 Whitelist Pixel Augmentation Samples" />
+            <div class="figure-caption">
+              <strong>Stage 1 Whitelist (<code>aug_whitelist.json</code>, <code>p_id = 0.30</code>):</strong> Mild pixel-level color jitter, blur, noise, and random erasing across clean frames without spectral modulation or wrist-camera masking.
+            </div>
+          </div>
+        </div>
+
+        <div id="aug-stage2" class="aug-stage-panel">
+          <div class="figure-frame" style="padding: 0.75rem;">
+            <img src="static/images/aug_stage2_strong.jpg" alt="Stage 2 Strong Fourier and Wrist Dropout Augmentation Samples" />
+            <div class="figure-caption">
+              <strong>Stage 2 Strong (<code>aug_strong.json</code>, <code>p_id = 0.30</code>):</strong> Combines phase-preserving RGB Fourier amplitude modulation (simulating lighting/texture shifts from clean data alone) with 40% wrist-view dropout (forcing closed-loop control from the global overhead camera and proprioception).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Benchmark Results & Audit -->
+  <section class="section section-alt" id="benchmark">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-eyebrow">Empirical Findings &amp; Audit</span>
+        <h2 class="section-title">8,000-Rollout Calibration, 50-Task Transfer, and Selection Pitfalls</h2>
+        <p class="section-subtitle">
+          Explore the four analytical pillars verified directly against our 13 SHA-256-checked episode and training telemetry exports.
+        </p>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="tab-budget" type="button">1. Budget Calibration &amp; Retest</button>
+        <button class="tab-btn" data-tab="tab-pertask" type="button">2. 50-Task Transfer Profile</button>
+        <button class="tab-btn" data-tab="tab-seed" type="button">3. Seed Mismatch &amp; Pairing</button>
+        <button class="tab-btn" data-tab="tab-telemetry" type="button">4. Step-Level Settling Telemetry</button>
+      </div>
+
+      <!-- Tab 1: Budget Calibration -->
+      <div id="tab-budget" class="tab-panel active">
+        <div class="figure-frame" style="margin-bottom: 1.5rem;">
+          <img src="static/images/fig2_budget_sensitivity.png" alt="Evaluation budget sensitivity from N=1 to N=80 episodes per task" />
+          <div class="figure-caption">
+            <strong>Figure 4 — Budget sensitivity of <code>22k+8k</code> (50 tasks, 8,000 episodes).</strong> Shaded bands indicate 5,000 without-replacement draws from the 80-episode pool; solid lines trace the fixed seed-100000 prefix; diamonds mark the independent Tianchi organizer retest. At <code>N = 10</code>, C2R (<strong>65.40%</strong>) exceeds all 5,000 draws (<code>95% band [55.2%, 62.2%]</code>) and recurs in both Stage-3 continuations (<code>+5k</code>: 67.00%; <code>+6k</code>: 63.40%).
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Evaluation Source / Depth</th>
+                  <th class="num">Ep/Set.</th>
+                  <th class="num">C2C (%)</th>
+                  <th class="num">C2R (%)</th>
+                  <th class="num">Mean (%)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="row-highlight">
+                  <td><strong>Organizer Retest (Rank 6 / 15)</strong></td>
+                  <td class="num">Tianchi</td>
+                  <td class="num"><strong>82.22</strong></td>
+                  <td class="num"><strong>57.26</strong></td>
+                  <td class="num"><strong>69.74</strong></td>
+                </tr>
+                <tr class="row-warn">
+                  <td>Local fixed prefix <code>N = 10</code></td>
+                  <td class="num">500</td>
+                  <td class="num">84.20</td>
+                  <td class="num"><strong>65.40</strong></td>
+                  <td class="num">74.80</td>
+                </tr>
+                <tr>
+                  <td>Local fixed prefix <code>N = 20</code></td>
+                  <td class="num">1,000</td>
+                  <td class="num">83.30</td>
+                  <td class="num">59.50</td>
+                  <td class="num">71.40</td>
+                </tr>
+                <tr>
+                  <td>Local fixed prefix <code>N = 50</code></td>
+                  <td class="num">2,500</td>
+                  <td class="num">82.76</td>
+                  <td class="num">58.88</td>
+                  <td class="num">70.82</td>
+                </tr>
+                <tr>
+                  <td><strong>Local full pool <code>N = 80</code></strong></td>
+                  <td class="num">4,000</td>
+                  <td class="num"><strong>83.00</strong></td>
+                  <td class="num"><strong>58.675</strong></td>
+                  <td class="num"><strong>70.84</strong></td>
+                </tr>
+                <tr class="row-muted">
+                  <td>Ref.: Mixed-trained 6B (clean+rand.)</td>
+                  <td class="num">—</td>
+                  <td class="num">93.52</td>
+                  <td class="num">92.80</td>
+                  <td class="num">93.16</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Disjoint C2R Blocks (Seed 100000)</th>
+                  <th class="num">Ep 1–10</th>
+                  <th class="num">Ep 11–20</th>
+                  <th class="num">Ep 21+</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Submitted <code>22k+8k</code> (80 ep)</td>
+                  <td class="num"><span class="tag tag-amber">65.40%</span></td>
+                  <td class="num">53.60%</td>
+                  <td class="num">58.40%</td>
+                </tr>
+                <tr>
+                  <td>Stage-3 <code>+5k</code> (50 ep)</td>
+                  <td class="num"><span class="tag tag-amber">67.00%</span></td>
+                  <td class="num">54.60%</td>
+                  <td class="num">57.80%</td>
+                </tr>
+                <tr>
+                  <td>Stage-3 <code>+6k</code> (20 ep)</td>
+                  <td class="num"><span class="tag tag-amber">63.40%</span></td>
+                  <td class="num">54.20%</td>
+                  <td class="num">—</td>
+                </tr>
+              </tbody>
+            </table>
+            <div style="padding: 0.85rem 1rem; font-size: 0.86rem; color: var(--ink-secondary); border-top: 1px solid var(--border);">
+              <strong>Takeaway:</strong> Across all three checkpoints, C2R drops sharply by <strong>9.2–12.4 pp</strong> immediately after Episode 10. Reporting <code>N ≥ 50</code> aligns within ~1.4 pp of the independent organizer retest.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: 50-Task Transfer -->
+      <div id="tab-pertask" class="tab-panel">
+        <div class="figure-frame" style="margin-bottom: 1.5rem;">
+          <img src="static/images/fig3_per_task_50.png" alt="50-task 80-episode C2C and C2R dumbbell chart" />
+          <div class="figure-caption">
+            <strong>Figure 5 — Complete 50-task, 80-episode C2C and C2R profile for <code>22k+8k</code>.</strong> Tasks are sorted by C2R success rate (mean <strong>58.675%</strong>, SD 25.90% vs. C2C mean <strong>83.00%</strong>, SD 17.24%; mean C2C–C2R gap <strong>24.325 pp</strong>).
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <span class="tag tag-green">High in Both (&gt;95%)</span>
+            <h3 style="margin: 0.6rem 0 0.4rem; font-size: 1rem;">3 Robust Tasks</h3>
+            <p style="margin: 0; font-size: 0.88rem; color: var(--ink-secondary);">
+              <code>grab_roller</code>, <code>shake_bottle</code>, and <code>shake_bottle_horizontally</code> exceed 95% success in both C2C and C2R, showing strong spectral/pose invariance.
+            </p>
+          </div>
+          <div class="card">
+            <span class="tag tag-rose">Steep C2R Drop (≥62.5 pp)</span>
+            <h3 style="margin: 0.6rem 0 0.4rem; font-size: 1rem;">4 Domain-Sensitive Tasks</h3>
+            <p style="margin: 0; font-size: 0.88rem; color: var(--ink-secondary);">
+              <code>lift_pot</code> (91.3%→13.8%), <code>open_microwave</code> (80.0%→8.75%), <code>place_can_basket</code> (80.0%→17.5%), and <code>move_can_pot</code> (83.8%→21.3%) suffer under clutter and table-height shifts.
+            </p>
+          </div>
+          <div class="card">
+            <span class="tag tag-blue">Low in Both (≤50% / ≤25%)</span>
+            <h3 style="margin: 0.6rem 0 0.4rem; font-size: 1rem;">4 Tight-Clearance Tasks</h3>
+            <p style="margin: 0; font-size: 0.88rem; color: var(--ink-secondary);">
+              <code>move_stapler_pad</code> (35.0%/13.8%), <code>put_object_cabinet</code> (40.0%/25.0%), <code>stamp_seal</code> (47.5%/25.0%), and <code>place_mouse_pad</code> (50.0%/20.0%).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Seed Mismatch & Pairing -->
+      <div id="tab-seed" class="tab-panel">
+        <div class="figure-frame" style="margin-bottom: 1.5rem;">
+          <img src="static/images/fig4_selection_pitfalls.png" alt="Episode-index seed desynchronization and post-hoc prefix delta drift" />
+          <div class="figure-caption">
+            <strong>Figure 6 — Retrospective checkpoint-selection pitfalls.</strong> (a) Under identical cap-5 evaluation scripts, episode-index seed mismatch between <code>22k+8k</code> and <code>+5k</code> grows monotonically from 16.8%–19.4% (<code>N=10</code>) to <strong>41.7% C2C / 47.2% C2R</strong> (<code>N=50</code>). (b) Cumulative paired difference (<code>+5k − 22k+8k</code>) shows an unadjusted early C2C dip (−2.7 pp at <code>N=7–10</code>) that vanishes into statistical equivalence at <code>N=50</code>.
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Seed-Locked Comparison</th>
+                <th>Setting</th>
+                <th class="num">Index Mismatch</th>
+                <th class="num">Matched Pairs</th>
+                <th class="num">Pool Δ (pp)</th>
+                <th class="num">Task Δ (pp)</th>
+                <th class="num">Task 95% CI (pp)</th>
+                <th class="num">Disc. (B / A)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Stage 1 <code>22k</code> → Stage 2 <code>22k+8k</code> (10 ep)</td>
+                <td>C2C*</td>
+                <td class="num">24.8% (22t)</td>
+                <td class="num">457 (48t)</td>
+                <td class="num">+0.66</td>
+                <td class="num">+0.67</td>
+                <td class="num">[−3.70, +4.95]</td>
+                <td class="num">32 / 29</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><strong>Stage 1 <code>22k</code> → Stage 2 <code>22k+8k</code> (10 ep)</strong></td>
+                <td><strong>C2R</strong></td>
+                <td class="num">27.1% (22t)</td>
+                <td class="num">469 (49t)</td>
+                <td class="num"><strong>+7.04</strong></td>
+                <td class="num"><strong>+7.21</strong></td>
+                <td class="num"><strong>[+3.15, +11.31]</strong></td>
+                <td class="num"><strong>60 / 27</strong></td>
+              </tr>
+              <tr>
+                <td><code>22k+8k</code> vs. Stage-3 <code>+5k</code> (50 ep)</td>
+                <td>C2C</td>
+                <td class="num">41.7% (34t)</td>
+                <td class="num">2,355 (50t)</td>
+                <td class="num">−0.51</td>
+                <td class="num">−0.43</td>
+                <td class="num">[−1.56, +0.65]</td>
+                <td class="num">97 / 109</td>
+              </tr>
+              <tr>
+                <td><code>22k+8k</code> vs. Stage-3 <code>+5k</code> (50 ep)</td>
+                <td>C2R</td>
+                <td class="num">47.2% (37t)</td>
+                <td class="num">2,354 (50t)</td>
+                <td class="num">+0.42</td>
+                <td class="num">+0.45</td>
+                <td class="num">[−1.19, +2.09]</td>
+                <td class="num">187 / 177</td>
+              </tr>
+              <tr>
+                <td><code>22k+8k</code> vs. Stage-3 <code>+6k</code> (20 ep)</td>
+                <td>C2C</td>
+                <td class="num">27.1% (25t)</td>
+                <td class="num">945 (50t)</td>
+                <td class="num">−1.48</td>
+                <td class="num">−1.33</td>
+                <td class="num">[−3.17, +0.48]</td>
+                <td class="num">36 / 50</td>
+              </tr>
+              <tr>
+                <td><code>22k+8k</code> vs. Stage-3 <code>+6k</code> (20 ep)</td>
+                <td>C2R</td>
+                <td class="num">30.8% (27t)</td>
+                <td class="num">925 (50t)</td>
+                <td class="num">−0.65</td>
+                <td class="num">−0.77</td>
+                <td class="num">[−3.47, +1.91]</td>
+                <td class="num">61 / 67</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 4: Step Telemetry -->
+      <div id="tab-telemetry" class="tab-panel">
+        <div class="grid-3">
+          <div class="card">
+            <span class="pillar-badge">Termination Integrity</span>
+            <h3 style="margin: 0 0 0.45rem; font-size: 1.05rem;">Zero Mid-Rollout Crashes</h3>
+            <p style="margin: 0; font-size: 0.9rem; color: var(--ink-secondary);">
+              Every executed failure with logged steps (<strong>656/656</strong> C2C, <strong>1,605/1,605</strong> C2R) terminated cleanly at <code>max_steps</code> (<code>400–1,700</code>). Under cap-5 accounting, <code>NO_SCENE</code> accounts for only 2.6% of failures.
+            </p>
+          </div>
+          <div class="card">
+            <span class="pillar-badge">Settling Latency</span>
+            <h3 style="margin: 0 0 0.45rem; font-size: 1.05rem;">141-Step Median Horizon</h3>
+            <p style="margin: 0; font-size: 0.9rem; color: var(--ink-secondary);">
+              Succeeded rollouts finish in a median of <strong>141 action steps</strong> (3 chunks at <code>H=50</code>) in both settings (mean 191.4 C2C / 200.5 C2R). Across <strong>1,524</strong> matched both-succeed pairs, C2R median delta is <strong>0 steps</strong> (mean +9.98).
+            </p>
+          </div>
+          <div class="card">
+            <span class="pillar-badge">Failure Mechanism</span>
+            <h3 style="margin: 0 0 0.45rem; font-size: 1.05rem;">Contact Precision &gt; Horizon</h3>
+            <p style="margin: 0; font-size: 0.9rem; color: var(--ink-secondary);">
+              Clean settling duration correlates negligibly with C2R (<code>r = -0.082</code>) or C2C–C2R gap (<code>r = -0.006</code>): short <code>lift_pot</code> (105.3 steps) and long <code>open_microwave</code> (439.8 steps) drop −77.5 and −71.25 pp alike.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Reproducibility & Code Structure -->
+  <section class="section" id="reproduce">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-eyebrow">Open Artifacts</span>
+        <h2 class="section-title">Reproduce All Audits, Figures, and Training Recipes</h2>
+        <p class="section-subtitle">
+          Every figure, table, and confidence interval in the paper can be regenerated offline in seconds from the SHA-256-verified episode and TensorBoard exports.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-top: 0;">Repository Layout</h3>
+          <div class="code-block-wrap" style="padding: 1rem 1.15rem; font-size: 0.8rem;">
+<pre>├── method/           # Clean-only train.sh, eval.sh, Fourier/dropout patches
+├── analysis/         # analyze_nyu_exports.py &amp; generate_figures.py
+├── data/nyu_exports/ # 13 SHA-256-verified CSV/CSV.GZ telemetry exports
+├── figures/          # PDF/PNG figures + raw Stage 1/2 aug frames
+├── paper/            # LaTeX source (cccconf.cls) &amp; compiled 8-page PDF
+└── docs/             # This static GitHub Pages showcase site</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top: 0;">Offline Verification Commands</h3>
+          <div class="code-block-wrap" style="padding: 1rem 1.15rem; font-size: 0.8rem;">
+            <button class="copy-btn" data-copy-target="repro-cli" type="button">Copy</button>
+<pre id="repro-cli"># 1. Verify all 13 SHA-256 data exports
+(cd data/nyu_exports &amp;&amp; sha256sum -c SHA256SUMS.txt)
+
+# 2. Recompute tables, paired CIs, and step telemetry
+python analysis/analyze_nyu_exports.py
+
+# 3. Regenerate publication-grade figures (Figs. 3–6)
+python analysis/generate_figures.py</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BibTeX Section -->
+  <section class="section section-alt" id="bibtex">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-eyebrow">Citation</span>
+        <h2 class="section-title">BibTeX</h2>
+      </div>
+
+      <div class="code-block-wrap">
+        <button class="copy-btn" data-copy-target="bibtex-code" type="button">Copy BibTeX</button>
+<pre id="bibtex-code">@inproceedings{liu2027cleanrobotwin,
+  title     = {From Clean Demos to Cluttered Scenes: Training and Benchmarking a Bimanual {VLA} on {RoboTwin}~2.0},
+  author    = {Liu, Junhao and Yu, Yixia},
+  booktitle = {Proceedings of the 46th Chinese Control Conference (CCC)},
+  year      = {2027},
+  note      = {Under review}
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        Code &amp; exports licensed under Apache-2.0. Aloha-AgileX platform render in Fig.&nbsp;2(a) adapted from
+        <a href="https://github.com/RoboTwin-Platform/doc" target="_blank" rel="noopener">RoboTwin-Platform/doc</a> (CC BY-NC 4.0).
+      </div>
+      <div>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Figure Zoom View">
+    <button id="lightbox-close" class="lightbox-close" type="button" aria-label="Close">&times;</button>
+    <img id="lightbox-img" src="" alt="" />
+    <div id="lightbox-caption" class="lightbox-caption"></div>
+  </div>
+
+  <script src="static/js/main.js"></script>
+</body>
+</html>

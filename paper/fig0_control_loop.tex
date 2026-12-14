@@ -1,0 +1,142 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+
+\definecolor{blkblue}{HTML}{EAF0F6}
+\definecolor{brdblue}{HTML}{3B6B9B}
+\definecolor{blkgreen}{HTML}{E6F4F0}
+\definecolor{brdgreen}{HTML}{2A7B67}
+\definecolor{blkamber}{HTML}{FCEEE6}
+\definecolor{brdamber}{HTML}{B85D2B}
+\definecolor{blkgray}{HTML}{F5F7FA}
+\definecolor{brdgray}{HTML}{5A6675}
+\definecolor{txtmain}{HTML}{1E2630}
+
+\begin{document}
+\begin{tikzpicture}[
+    >=Latex,
+    font=\scriptsize\sffamily,
+    block/.style={
+        draw=#1,
+        fill=#1!12,
+        rounded corners=3pt,
+        line width=0.8pt,
+        align=center,
+        inner sep=5pt,
+        minimum height=14mm,
+        text=txtmain
+    },
+    arr/.style={->, line width=0.85pt, color=txtmain},
+    darr/.style={->, line width=0.75pt, dashed, color=brdgray},
+    lbl/.style={font=\tiny\sffamily, text=txtmain, fill=white, inner sep=1.2pt}
+]
+
+% Top forward path (Policy server & inference)
+\node[block=brdgray, fill=blkgray, minimum width=25mm] (prep) {
+    \textbf{Preprocess \& Norm.}\\[1pt]
+    $\mathcal{I}_k \!\to\! 256^2$ RGB\\[-1pt]
+    $s_k \!\xrightarrow{\mathcal{N}_g}\! \tilde{s}_k \!\in\! \mathbb{R}^{55}$
+};
+
+\node[block=brdblue, fill=blkblue, right=9.5mm of prep, minimum width=29mm] (vlm) {
+    \textbf{VLM Prefix (Qwen3-VL)}\\[1pt]
+    Encode $Z_{\mathrm{pre}}(\mathcal{I}_k,\ell)$ once\\[-1pt]
+    Cache $\mathcal{K}_k \!=\! \mathrm{KV}_{\mathrm{pre}}$
+};
+
+\node[block=brdamber, fill=blkamber, right=9.5mm of vlm, minimum width=38mm] (ode) {
+    \textbf{MoE Action Expert (36L)}\\[1pt]
+    $M\!=\!10$ explicit Euler ($\Delta\tau\!=\!-0.1$)\\[-1pt]
+    $x_{\tau+\Delta\tau} \!=\! x_\tau + \Delta\tau\,v_\theta(x_\tau,\tilde{s}_k,\tau,\mathcal{K}_k)$
+};
+
+\node[block=brdblue, fill=blkblue, right=9.5mm of ode, minimum width=28mm] (unnorm) {
+    \textbf{Unnorm.\ \& Chunk}\\[1pt]
+    $m_a\!\odot\! x_0 \!\xrightarrow{\mathcal{N}_g^{-1}}\! \hat{U}_k$\\[-1pt]
+    $\hat{U}_k \!\in\! \mathbb{R}^{50\times 14}$ (abs.)
+};
+
+% Reference command input on the left
+\node[left=10mm of prep, yshift=3mm, align=center, text=txtmain] (cmd) {
+    \textbf{Task Prompt}\\
+    $\ell$ (seen/unseen)
+};
+
+% Bottom feedback path aligned cleanly below top row
+\node[block=brdgray, fill=blkgray, below=20mm of prep, xshift=14mm, minimum width=28mm] (sensor) {
+    \textbf{Sensors ($t_k$)}\\[1pt]
+    $\mathcal{I}_k$ (top, L/R wrist)\\[-1pt]
+    $s_k \in \mathbb{R}^{14}$ (joint pos.)
+};
+
+\node[block=brdgreen, fill=blkgreen, below=20mm of unnorm, minimum width=30mm] (exec) {
+    \textbf{Open-Loop Substep}\\[1pt]
+    $j\!=\!0,\dots,H\!-\!1$ ($H\!=\!50$)\\[-1pt]
+    \texttt{take\_action}($u_{j|k}$), \texttt{eval}
+};
+
+\path (sensor.east) -- (exec.west) node[midway, block=brdgreen, fill=blkgreen, minimum width=39mm] (plant) {
+    \textbf{RoboTwin~2.0 Plant $\mathcal{P}$}\\[1pt]
+    Aloha-AgileX 14-DoF ($250\,\text{Hz}$ physics)\\[-1pt]
+    $s_{t+1} = \mathcal{P}(s_t, u_{j|k}, \xi)$
+};
+
+% Group headers placed explicitly above/below node rows so dashed boxes never collide with text
+\node[above=4mm of prep.north west, anchor=south west, font=\tiny\sffamily\bfseries, text=brdblue] (srvtitle)
+    {VLA Policy Server (WebSocket, FP32, \texttt{chunk\_ret=True})};
+\node[below=4mm of sensor.south west, anchor=north west, font=\tiny\sffamily\bfseries, text=brdgreen] (plttitle)
+    {Simulation Control Loop (RoboTwin Client + SAPIEN Physics, $\Delta t_{\mathrm{sim}} = 4\,\mathrm{ms}$; each chunk row = TOPP-timed segment)};
+
+% Training-only note above the server box
+\node[draw=brdgray, dashed, rounded corners=2.5pt, fill=white, above=11.5mm of $(vlm.north)!0.5!(ode.north)$, inner sep=3.5pt, font=\tiny\sffamily, text=brdgray] (trainonly) {
+    \textbf{Training-only branches (disabled at inference):} Fourier / pixel aug., wrist dropout ($40\%$), frozen Depth \& Video teachers ($w\!=\!0.004$), static-frame weight ($0.3$)
+};
+
+% Perturbation input into plant (below the plant box)
+\node[below=10mm of plant, font=\tiny\sffamily, text=brdamber] (xi)
+    {Domain shift $\xi$ (clutter, lighting, table height, unseen $\ell$)};
+
+% Background grouping boxes
+\begin{scope}[on background layer]
+    \coordinate (srvpad) at ($(prep.south west)+(-2mm,-8mm)$);
+    \node[draw=brdblue!70, dashed, rounded corners=4pt, fill=blkblue!25,
+          fit=(prep)(vlm)(ode)(unnorm)(srvtitle)(srvpad), inner sep=5pt] (serverbox) {};
+    \node[draw=brdgreen!70, dashed, rounded corners=4pt, fill=blkgreen!25,
+          fit=(sensor)(plant)(exec)(plttitle), inner sep=5pt] (plantbox) {};
+\end{scope}
+
+% Forward arrows
+\draw[arr] (cmd.east) -- node[above, lbl] {$\ell$} ($(prep.west)+(0,3mm)$);
+\draw[arr] (prep) -- node[above, lbl] {$\tilde{\mathcal{I}}_k, \ell$} (vlm);
+\draw[arr] (vlm) -- node[above, lbl] {$\mathcal{K}_k$} (ode);
+\draw[arr] (ode) -- node[above, lbl] {$x_0$} (unnorm);
+
+% State bypass arrow inside server box (well below VLM box)
+\draw[arr] (prep.south) -- ++(0,-4.8mm) -| node[pos=0.25, lbl] {$\tilde{s}_k$ (suffix + AdaRMSNorm)} (ode.south);
+
+% ODE loop indicator cleanly on top-right edge of ODE box
+\draw[arr, color=brdamber] ($(ode.north)+(14mm,0)$) -- ++(0,3.2mm) -| node[pos=0.25, lbl, text=brdamber] {$\tau:1\!\to\!0$ ($M\!=\!10$)} ($(ode.north)+(1mm,0)$);
+
+% Server to client down arrow
+\draw[arr] (unnorm.south) -- node[right, lbl, xshift=2pt] {$\hat{U}_k \in \mathbb{R}^{50\times 14}$} (exec.north);
+
+% Client & plant loop
+\draw[arr] (exec) -- node[above, lbl] {$u_{j|k} \in \mathbb{R}^{14}$} (plant);
+\draw[arr] (plant) -- node[above, lbl] {obs at $t_{k+1}$} (sensor);
+
+% Feedback route cleanly around the LEFT of Preprocess & Norm.
+\draw[arr] (sensor.west) -- ++(-19mm,0) |- node[pos=0.28, left, lbl] {$o_k = (\mathcal{I}_k, s_k)$} ($(prep.west)+(0,-3mm)$);
+
+% Training-only dashed arrows
+\draw[darr] (trainonly.south -| vlm.north) -- (vlm.north);
+\coordinate (odetap) at ($(ode.north)+(-11mm,0)$);
+\draw[darr] (odetap |- trainonly.south) -- (odetap);
+
+% Domain shift arrow into plant
+\draw[arr, color=brdamber] (xi.north) -- (plant.south);
+
+\end{tikzpicture}
+\end{document}

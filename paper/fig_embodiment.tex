@@ -1,0 +1,137 @@
+\documentclass[tikz,border=1.5pt]{standalone}
+\usepackage{fix-cm}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric}
+
+\definecolor{navy}{HTML}{1F4E79}
+\definecolor{tealc}{HTML}{0F766E}
+\definecolor{amberc}{HTML}{B45309}
+\definecolor{slatec}{HTML}{334155}
+\definecolor{mutedc}{HTML}{64748B}
+\definecolor{cardbg}{HTML}{F8FAFC}
+\definecolor{borderc}{HTML}{CBD5E1}
+\definecolor{conebg}{HTML}{E0F2FE}
+
+\begin{document}
+\begin{tikzpicture}[
+    x=1cm, y=1cm,
+    >=Stealth,
+    lbl/.style={font=\sffamily\fontsize{5.8}{6.8}\selectfont, inner sep=1.2pt, fill=white, fill opacity=0.92, text opacity=1, rounded corners=1.2pt},
+    tag/.style={font=\sffamily\bfseries\fontsize{6.4}{7.4}\selectfont, text=slatec},
+    mathlbl/.style={font=\sffamily\fontsize{5.5}{6.5}\selectfont, text=slatec},
+    jnt/.style={circle, draw=navy, fill=white, line width=0.65pt, inner sep=0pt, minimum size=3.2pt},
+    cam/.style={rectangle, draw=tealc, fill=tealc!14, rounded corners=1pt, line width=0.6pt, minimum width=6pt, minimum height=3.4pt},
+    ptr/.style={->, line width=0.55pt, draw=navy!85}
+]
+
+% ---------------- Panel (a): Official RoboTwin 2.0 Aloha-AgileX Render ----------------
+% Source: cropped from RoboTwin-Platform/doc (docs/objects/cross_embodiment.png),
+% licensed under CC BY-NC 4.0 (https://github.com/RoboTwin-Platform/doc/blob/main/LICENSE).
+% Total width: 8.60 cm (matches 1-col width ~244 pt at 1:1 scale)
+\fill[cardbg, rounded corners=3pt] (0, 0) rectangle (3.35, 4.55);
+\draw[borderc, line width=0.6pt, rounded corners=3pt] (0, 0) rectangle (3.35, 4.55);
+
+\begin{scope}[shift={(0.24, 0.42)}]
+    \node[anchor=south west, inner sep=0pt] (img) at (0,0)
+        {\includegraphics[width=2.76cm]{../figures/aloha_agilex_render.png}};
+    \begin{scope}[x={(img.south east)}, y={(img.north west)}]
+        \coordinate (pt_top) at (0.45, 0.96);
+        \coordinate (pt_rwrist) at (0.09, 0.635);
+        \coordinate (pt_larm) at (0.72, 0.51);
+        \coordinate (pt_base) at (0.48, 0.13);
+    \end{scope}
+\end{scope}
+
+\node[lbl, draw=tealc!70, text=tealc, anchor=east] (c_top) at (3.24, 4.24) {$\mathbf{I^{\mathrm{top}}}$ D435};
+\draw[->, line width=0.55pt, tealc] (c_top.west) -- (pt_top);
+
+\node[lbl, draw=navy!60, text=navy, anchor=west, align=left] (c_right) at (0.08, 3.44) {Right Arm\\$q^R,g^R,\mathbf{I^{\mathrm{right}}}$};
+\draw[ptr] (c_right.south) -- (pt_rwrist);
+
+\node[lbl, draw=navy!60, text=navy, anchor=east, align=right] (c_left) at (3.26, 1.56) {Left Arm\\$q^L,g^L,\mathbf{I^{\mathrm{left}}}$};
+\draw[ptr] ($(c_left.north)-(0.12,0)$) -- (pt_larm);
+
+\node[lbl, draw=slatec!55, text=slatec, anchor=west] (c_base) at (0.08, 0.64) {Base $\{B\}$};
+\draw[->, line width=0.55pt, slatec] (c_base.east) -- (pt_base);
+
+\node[tag] at (1.675, 0.18) {(a) \texttt{aloha-agilex} Platform};
+
+% ---------------- Panel (b): Kinematic Chain & Tri-Camera Frames ----------------
+\fill[white, rounded corners=3pt] (3.47, 0) rectangle (8.60, 4.55);
+\draw[borderc, line width=0.6pt, rounded corners=3pt] (3.47, 0) rectangle (8.60, 4.55);
+
+% Center x of Panel (b) = 6.035
+\def\cx{6.035}
+
+% Overhead D435 and FOV cone
+\node[cam, minimum width=11pt, minimum height=4.2pt] (topcam) at (\cx, 4.16) {};
+\node[mathlbl, text=tealc, anchor=west, align=left] at (\cx+0.24, 4.16)
+    {$I^{\mathrm{top}}$ ($320\!\times\!240$,\\$\text{FOV}_y=37^\circ$)};
+\node[mathlbl, text=mutedc, anchor=east] at (\cx-0.24, 4.16) {${}^W T_C^{\mathrm{top}}(\xi)$};
+
+\fill[conebg, fill opacity=0.45] (\cx-0.14, 4.08) -- (\cx-1.18, 2.74) -- (\cx+1.18, 2.74) -- (\cx+0.14, 4.08) -- cycle;
+\draw[tealc!65, densely dashed, line width=0.45pt] (\cx-0.14, 4.08) -- (\cx-1.18, 2.74);
+\draw[tealc!65, densely dashed, line width=0.45pt] (\cx+0.14, 4.08) -- (\cx+1.18, 2.74);
+
+% Tabletop workspace {W} (label placed cleanly below surface)
+\fill[slatec!8] (4.38, 2.48) rectangle (7.69, 2.74);
+\draw[slatec!70, line width=0.6pt] (4.38, 2.74) -- (7.69, 2.74);
+\node[font=\sffamily\fontsize{4.9}{5.8}\selectfont, text=slatec] at (\cx, 2.61) {Tabletop $\{W\}$ ($z_{\mathrm{table}}(\xi)$, clutter, light)};
+% Target object cube on table
+\fill[amberc!25, draw=amberc, line width=0.55pt] (\cx-0.12, 2.74) rectangle (\cx+0.12, 2.97);
+
+% Fixed Base {B}
+\fill[navy!12, draw=navy, line width=0.7pt, rounded corners=1.5pt] (\cx-1.00, 1.10) rectangle (\cx+1.00, 1.42);
+\node[mathlbl, text=navy] at (\cx, 1.26) {\textbf{Base $\{B\}$} (${}^W T_B$)};
+
+% Left 6-DoF Arm chain
+\coordinate (L0) at (\cx-1.00, 1.26);
+\coordinate (L1) at (4.42, 1.62);
+\coordinate (L2) at (4.12, 2.38);
+\coordinate (L3) at (4.65, 3.16);
+\coordinate (L4) at (5.34, 3.10);
+\draw[navy, line width=1.55pt, line cap=round] (L0) -- (L1) -- (L2) -- (L3) -- (L4);
+\node[jnt] at (L0) {};
+\node[jnt] at (L1) {};
+\node[jnt] at (L2) {};
+\node[jnt] at (L3) {};
+\node[jnt] at (L4) {};
+% Gripper L
+\draw[slatec, line width=0.85pt] (5.34, 3.18) -- (5.52, 3.18) (5.34, 3.02) -- (5.52, 3.02);
+\node[cam] (lcam) at (5.16, 3.36) {};
+\draw[tealc, line width=0.5pt] (5.16, 3.29) -- (5.16, 3.12);
+\node[mathlbl, text=navy, align=left, anchor=east] at (4.06, 2.15) {$q_{1..6}^L$\\$g^L$};
+\node[mathlbl, text=tealc, anchor=south] at (5.08, 3.43) {$I^{\mathrm{left}}$};
+\node[mathlbl, text=navy, anchor=south] at (4.48, 3.18) {$\{E_L\}$};
+
+% Right 6-DoF Arm chain
+\coordinate (R0) at (\cx+1.00, 1.26);
+\coordinate (R1) at (7.65, 1.62);
+\coordinate (R2) at (7.95, 2.38);
+\coordinate (R3) at (7.42, 3.16);
+\coordinate (R4) at (6.73, 3.10);
+\draw[navy, line width=1.55pt, line cap=round] (R0) -- (R1) -- (R2) -- (R3) -- (R4);
+\node[jnt] at (R0) {};
+\node[jnt] at (R1) {};
+\node[jnt] at (R2) {};
+\node[jnt] at (R3) {};
+\node[jnt] at (R4) {};
+% Gripper R
+\draw[slatec, line width=0.85pt] (6.73, 3.18) -- (6.55, 3.18) (6.73, 3.02) -- (6.55, 3.02);
+\node[cam] (rcam) at (6.91, 3.36) {};
+\draw[tealc, line width=0.5pt] (6.91, 3.29) -- (6.91, 3.12);
+\node[mathlbl, text=navy, align=right, anchor=west] at (8.01, 2.15) {$q_{1..6}^R$\\$g^R$};
+\node[mathlbl, text=tealc, anchor=south] at (6.99, 3.43) {$I^{\mathrm{right}}$};
+\node[mathlbl, text=navy, anchor=south] at (7.59, 3.18) {$\{E_R\}$};
+
+% Kinematic & dropout summary box (2 crisp lines inside card)
+\fill[amberc!7, draw=amberc!70, densely dashed, line width=0.5pt, rounded corners=2pt] (3.62, 0.33) rectangle (8.45, 1.00);
+\node[mathlbl, text=slatec, align=center] at (\cx, 0.665)
+    {$s_t = [(q_t^L)^\top,\, g_t^L,\, (q_t^R)^\top,\, g_t^R]^\top \in \mathbb{R}^{14}$\\[1.5pt]
+     ${}^W T_C^{(a)}(q^a) = {}^W T_B\,{}^B T_{\mathrm{ee}}^{(a)}(q^a)\,{}^{\mathrm{ee}}T_C^{(a)}$};
+
+\node[tag] at (\cx, 0.16) {(b) Kinematic Chain \& Tri-Camera Coupling};
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,20 @@
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+--------------------------------------------------------------------------------
+Third-Party Asset Attributions
+--------------------------------------------------------------------------------
+1. figures/aloha_agilex_render.png (and its embedded panel in figures/fig_embodiment.pdf)
+   is cropped from RoboTwin-Platform/doc, licensed under Creative Commons
+   Attribution-NonCommercial 4.0 International (CC BY-NC 4.0):
+   https://github.com/RoboTwin-Platform/doc
+
+2. Training/evaluation patches in method/ build upon Robbyant/lingbot-vla-v2
+   (commit be969b8, Apache-2.0) and RoboTwin-Platform/RoboTwin (commit 13c3c47, MIT).

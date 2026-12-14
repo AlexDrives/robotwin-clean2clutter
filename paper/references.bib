@@ -1,0 +1,237 @@
+% Verified BibTeX bibliography for CCC 2027 Regular Paper (S22 Intelligent Robotics)
+% All arXiv entries verified via https://export.arxiv.org/api/query on 2026-12-08.
+% GitHub / Hugging Face / Tianchi entries verified via primary APIs and archived docs on 2026-12-08.
+%
+% Usage with IEEEtran.bst (compact et al. for >6 authors, standard IEEE conference convention):
+%   Put \bstctlcite{IEEEexample:BSTcontrol} right after \begin{document} in main.tex.
+
+@IEEEtranBSTCTL{IEEEexample:BSTcontrol,
+  CTLuse_forced_etal       = "yes",
+  CTLmax_names_forced_etal = "6",
+  CTLnames_show_etal       = "1",
+  CTLuse_url               = "yes",
+  CTLdash_repeated_names   = "no"
+}
+
+% === Core Benchmark & Challenge ===
+
+@misc{chen2025robotwin2,
+  author       = {Tianxing Chen and Zanxin Chen and Baijun Chen and Zijian Cai and Yibin Liu and Zixuan Li and Qiwei Liang and Xianliang Lin and Yiheng Ge and Zhenyu Gu and Weiliang Deng and Yubin Guo and Tian Nian and Xuanbing Xie and Qiangyu Chen and Kailun Su and Tianling Xu and Guodong Liu and Mengkang Hu and Huan-ang Gao and Kaixuan Wang and Zhixuan Liang and Yusen Qin and Xiaokang Yang and Ping Luo and Yao Mu},
+  title        = {{RoboTwin 2.0}: A Scalable Data Generator and Benchmark with Strong Domain Randomization for Robust Bimanual Robotic Manipulation},
+  howpublished = {arXiv preprint arXiv:2506.18088},
+  year         = {2025},
+  month        = jun
+}
+
+@inproceedings{mu2025robotwin,
+  author    = {Yao Mu and Tianxing Chen and Zanxin Chen and Shijia Peng and Zhiqian Lan and Zeyu Gao and Zhixuan Liang and Qiaojun Yu and Yude Zou and Mingkun Xu and Lunkai Lin and Zhiqiang Xie and Mingyu Ding and Ping Luo},
+  title     = {{RoboTwin}: Dual-Arm Robot Benchmark with Generative Digital Twins},
+  booktitle = {Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)},
+  year      = {2025},
+  note      = {arXiv:2504.13059}
+}
+
+@misc{chen2025robotwinchallenge,
+  author       = {Tianxing Chen and Kaixuan Wang and Zhaohui Yang and Yuhao Zhang and Zanxin Chen and Baijun Chen and Wanxi Dong and Ziyuan Liu and Dong Chen and Tianshuo Yang and Haibao Yu and Xiaokang Yang and Yusen Qin and Zhiqiang Xie and Yao Mu and Ping Luo and others},
+  title        = {Benchmarking Generalizable Bimanual Manipulation: {RoboTwin} Dual-Arm Collaboration Challenge at {CVPR} 2025 {MEIS} Workshop},
+  howpublished = {arXiv preprint arXiv:2506.23351},
+  year         = {2025},
+  month        = jun
+}
+
+% === LingBot-VLA Models & Official Releases ===
+
+@misc{wu2026lingbotvla2,
+  author       = {Wei Wu and Fangjing Wang and Fan Lu and He Sun and Shi Liu and Yunnan Wang and Yibin Yan and Yong Wang and Shuailei Ma and Xinyang Wang and Yibin Liu and Shuai Yang and Tianxiang Zhou and Kejia Zhang and Lei Zhou and Cheng Su and Nan Xue and Bin Tan and Han Zhang and Youchao Zhang and Fei Liao and Xing Zhu and Yujun Shen and Kecheng Zheng},
+  title        = {From Foundation to Application: Improving {VLA} Models in Practice},
+  howpublished = {arXiv preprint arXiv:2607.06403},
+  year         = {2026},
+  month        = jul
+}
+
+@misc{wu2026lingbotvla1,
+  author       = {Wei Wu and Fan Lu and Yunnan Wang and Shuai Yang and Shi Liu and Fangjing Wang and Qian Zhu and He Sun and Yong Wang and Shuailei Ma and Yiyu Ren and Kejia Zhang and Hui Yu and Jingmei Zhao and Shuai Zhou and Zhenqi Qiu and Houlong Xiong and Ziyu Wang and Zechen Wang and Ran Cheng and Yong-Lu Li and Yongtao Huang and Xing Zhu and Yujun Shen and Kecheng Zheng},
+  title        = {A Pragmatic {VLA} Foundation Model},
+  howpublished = {arXiv preprint arXiv:2601.18692},
+  year         = {2026},
+  month        = jan
+}
+
+@misc{robbyant2026vla2code,
+  author       = {{Robbyant}},
+  title        = {{LingBot-VLA 2.0}: Official Training and Evaluation Codebase (\texttt{lingbot-vla-v2})},
+  howpublished = {GitHub repository, \url{https://github.com/Robbyant/lingbot-vla-v2}},
+  year         = {2026},
+  note         = {Commit \texttt{be969b8}, Apache-2.0 License}
+}
+
+@misc{robbyant2026robotwinckpt,
+  author       = {{Robbyant}},
+  title        = {{LingBot-VLA 2.0} {6B} {RoboTwin} Post-Trained Model Card},
+  howpublished = {Hugging Face Model Hub, \url{https://huggingface.co/robbyant/lingbot-vla-v2-6b-robotwin}},
+  year         = {2026},
+  month        = jul,
+  note         = {Joint clean and randomized post-training reference release}
+}
+
+% === Manipulation Benchmark Audits & Related VLA Studies ===
+
+@misc{song2026phantom,
+  author       = {Zirui Song and Jiadong Zhang and Zheng Lu and Xiaosong Ma and Xiaojun Chang and Xiuying Chen},
+  title        = {Phantom Success, Silent Failure: Auditing the Success Checkers of Simulated Manipulation Benchmarks},
+  howpublished = {arXiv preprint arXiv:2611.25179},
+  year         = {2026},
+  month        = nov
+}
+
+@misc{chen2026faster,
+  author       = {Qiwei Chen and Kaijun Zhou and Nuohui Shi and Zhiyang Li and Yuxuan Feng and Jinyu Gu},
+  title        = {Faster and Better? Benchmark Bugs and Design Limitations Distort the Evaluation of Vision-Language-Action Acceleration},
+  howpublished = {arXiv preprint arXiv:2609.37771},
+  year         = {2026},
+  month        = sep
+}
+
+@misc{jiang2026benchmarking,
+  author       = {Tianchong Jiang and Xiangshan Tan and Samuel Wheeler and Luzhe Sun and Tewodros W. Ayalew and Matthew Walter},
+  title        = {What Are We Actually Benchmarking in Robot Manipulation?},
+  howpublished = {arXiv preprint arXiv:2606.04233},
+  year         = {2026},
+  month        = jun
+}
+
+@misc{gong2026fastvla,
+  author       = {Kehong Gong and Guanli Hou and Xiaoxu Zheng and Qi Wang and Mingxi Xu and Anbang Zhai and Xiaoyu He and Mingyuan Zhang and Michael Bi Mi},
+  title        = {{Fast-VLA}: You Only Think Once for Robot Manipulation},
+  howpublished = {arXiv preprint arXiv:2610.21389},
+  year         = {2026},
+  month        = oct
+}
+
+@misc{xpolicylab2026,
+  author       = {{XPolicyLab Community} and Tianxing Chen and Yue Chen and Tian Nian and Zijian Cai and Guangyu Chen and others},
+  title        = {{XPolicyLab}: A Unified Standard and Open Ecosystem for Robot Policy Evaluation and Deployment},
+  howpublished = {arXiv preprint arXiv:2608.09892},
+  year         = {2026},
+  month        = aug
+}
+
+% === Competition Portal & Contemporary Clean-Only Record ===
+
+@misc{tianchi2026lingbot,
+  author       = {{Alibaba Tianchi} and {Robbyant}},
+  title        = {Ant {LingBot} Embodied {VLA} Challenge (Competition 532514): Rules and Preliminary Re-Evaluation Results},
+  howpublished = {Alibaba Tianchi Platform, \url{https://tianchi.aliyun.com/competition/entrance/532514/information}},
+  year         = {2026},
+  note         = {Preliminary finalist re-evaluation table published at \url{https://tianchi.aliyun.com/competition/entrance/532514/customize916}}
+}
+
+@misc{tlysanhuo2026challenge,
+  author       = {{tlysanhuo}},
+  title        = {{lingbot-vla-challenge}: {LingBot-VLA 2.0} Training and {RoboTwin} Evaluation Logs},
+  howpublished = {GitHub repository, \url{https://github.com/tlysanhuo/lingbot-vla-challenge}},
+  year         = {2026},
+  month        = oct,
+  note         = {{Apache-2.0} License; 100 ep/task self-evaluation logs}
+}
+
+% === Verified Method, Backbone, Optimization, Augmentation & Data Pipeline References ===
+
+@misc{bai2025qwen3vl,
+  author       = {Shuai Bai and Yuxuan Cai and Ruizhe Chen and Keqin Chen and Xionghui Chen and Zesen Cheng and others},
+  title        = {{Qwen3-VL} Technical Report},
+  howpublished = {arXiv preprint arXiv:2511.21631},
+  year         = {2025},
+  month        = nov
+}
+
+@misc{tan2026lingbotdepth,
+  author       = {Bin Tan and Changjiang Sun and Xiage Qin and Hanat Adai and Zelin Fu and Tianxiang Zhou and Han Zhang and Yinghao Xu and Xing Zhu and Yujun Shen and Nan Xue},
+  title        = {Masked Depth Modeling for Spatial Perception},
+  howpublished = {Robbyant Technical Release, \url{https://technology.robbyant.com/lingbot-depth}},
+  year         = {2026}
+}
+
+@misc{liu2025muon,
+  author       = {Jingyuan Liu and Jianlin Su and Xingcheng Yao and Zhejun Jiang and Guokun Lai and Yulun Du and Yidao Qin and Weixin Xu and others},
+  title        = {{Muon} is Scalable for {LLM} Training},
+  howpublished = {arXiv preprint arXiv:2502.16982},
+  year         = {2025},
+  month        = feb
+}
+
+@inproceedings{xu2021randconv,
+  author    = {Zhenlin Xu and Deyi Liu and Junlin Yang and Colin Raffel and Marc Niethammer},
+  title     = {Robust and Generalizable Visual Representation Learning via Random Convolutions},
+  booktitle = {Proc. Int. Conf. Learn. Represent. (ICLR)},
+  year      = {2021},
+  note      = {arXiv:2007.13003}
+}
+
+@inproceedings{xu2021fact,
+  author    = {Qinwei Xu and Ruipeng Zhang and Ya Zhang and Yanfeng Wang and Qi Tian},
+  title     = {A {Fourier}-Based Framework for Domain Generalization},
+  booktitle = {Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)},
+  year      = {2021},
+  note      = {arXiv:2105.11120}
+}
+
+@misc{cadene2026lerobot,
+  author       = {Remi Cadene and Simon Aliberts and Francesco Capuano and Michel Aractingi and Adil Zouitine and Pepijn Kooijmans and others},
+  title        = {{LeRobot}: An Open-Source Library for End-to-End Robot Learning},
+  howpublished = {arXiv preprint arXiv:2602.22818},
+  year         = {2026},
+  month        = feb
+}
+
+% === Related 2024-2025 CCC Proceedings ===
+
+@inproceedings{yuan2025multitask,
+  author    = {Yetian Yuan and Shuze Wang and Yihang Tang and Zhaohan Feng and Yunpeng Mei},
+  title     = {Multi-Task Policy Learning with Key Region Extraction for Visual Understanding},
+  booktitle = {Proc. 44th Chinese Control Conf. (CCC)},
+  year      = {2025},
+  month     = jul,
+  pages     = {5012--5017},
+  doi       = {10.23919/CCC64809.2025.11178387}
+}
+
+@inproceedings{zhong2025lmtask,
+  author    = {Jiabo Zhong and Leyang Li and Feng Duan},
+  title     = {A Language Model-Based Framework for Task Planning and Execution in Real-World Service Robot},
+  booktitle = {Proc. 44th Chinese Control Conf. (CCC)},
+  year      = {2025},
+  month     = jul,
+  pages     = {4704--4709},
+  doi       = {10.23919/CCC64809.2025.11179200}
+}
+
+@inproceedings{dong2025baxter,
+  author    = {Yu Jiao Dong and Jin Cheng and Li Meng},
+  title     = {Object Recognition and Grasping for {Baxter} Dual-Arm Robot Based on {YOLOv8\_OBB}},
+  booktitle = {Proc. 44th Chinese Control Conf. (CCC)},
+  year      = {2025},
+  month     = jul,
+  pages     = {4662--4667},
+  doi       = {10.23919/CCC64809.2025.11179705}
+}
+
+@inproceedings{gao2024gatlstm,
+  author    = {Zehua Gao and Junnan Zhang and Zhaoyang Liu and Zewu Jiang and Ke Wang},
+  title     = {Integrating {GAT} and {LSTM} for Robotic Arms Motion Planning},
+  booktitle = {Proc. 43rd Chinese Control Conf. (CCC)},
+  year      = {2024},
+  month     = jul,
+  pages     = {8673--8678},
+  doi       = {10.23919/CCC63176.2024.10661549}
+}
+
+@inproceedings{wang2024eyeinhand,
+  author    = {Lijiao Wang and Jia Wei Tao and Heyu Xu and Yongjun Lei and Shuyi Wang},
+  title     = {Adaptive Visual Tracking Control of an Eye-in-hand Robotic Manipulator without Image-space Velocity Measurements},
+  booktitle = {Proc. 43rd Chinese Control Conf. (CCC)},
+  year      = {2024},
+  month     = jul,
+  pages     = {2288--2293},
+  doi       = {10.23919/CCC63176.2024.10662253}
+}

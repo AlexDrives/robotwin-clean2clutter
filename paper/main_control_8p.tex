@@ -1,0 +1,392 @@
+\documentclass[english]{cccconf}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{microtype}
+\usepackage{xurl}
+\usepackage[hidelinks,hyperfootnotes=false]{hyperref}
+
+\definecolor{tblhdr}{HTML}{EAF0F6}
+\definecolor{tblsub}{HTML}{F5F7FA}
+\definecolor{tblhi}{HTML}{E6F4F0}
+\definecolor{tblwarn}{HTML}{FCEEE6}
+\definecolor{tblmuted}{HTML}{5A6675}
+
+\makeatletter
+\def\bstctlcite#1{\@bsphack
+  \@for\@citeb:=#1\do{%
+    \edef\@citeb{\expandafter\@firstofone\@citeb}%
+    \if@filesw\immediate\write\@auxout{\string\citation{\@citeb}}\fi}%
+  \@esphack}
+\makeatother
+
+\graphicspath{{../figures/}}
+
+\renewcommand{\arraystretch}{1.02}
+\setlength{\extrarowheight}{0.4pt}
+\setlength{\aboverulesep}{0pt}
+\setlength{\belowrulesep}{0pt}
+\setlength{\tabcolsep}{3.5pt}
+
+\begin{document}
+\bstctlcite{IEEEexample:BSTcontrol}
+
+\title{From Clean Demos to Cluttered Scenes: Training and Benchmarking a Bimanual VLA on RoboTwin~2.0}
+
+\author{Junhao Liu\aref{a1}$^*$, Yixia Yu\aref{a2}$^*$, [Advisor / Team Co-authors TBD]\aref{a1}}
+
+\affiliation[a1]{School of Automation and Intelligent Sensing, Shanghai Jiao Tong University, Shanghai, China
+  \email{whichAlex@sjtu.edu.cn}}
+\affiliation[a2]{New York University Shanghai, Shanghai, China
+  \email{yy5091@nyu.edu}}
+
+\maketitle
+
+\begin{abstract}
+How should a vision-language-action (VLA) policy be modeled as a closed-loop dual-arm controller, how well does clean-only post-training transfer to randomized scenes, and how reliably can short evaluations estimate that performance? Under the RoboTwin~2.0 challenge constraint, policies are post-trained strictly on 2,500 clean demonstrations across 50 tasks and screened locally before independent organizer retesting. Here we analyze our 6B LingBot-VLA~2.0 submission (\texttt{22k+8k}) on the 250\,Hz Aloha-AgileX plant across 8,000 local rollouts, two continuations, and the official retest. First, we formalize the closed-loop controller from tri-camera RGB, commands, and 14-DoF states through unclipped quantile bounds, a Qwen3-VL prefix key-value cache, a 10-step explicit Euler flow-matching ODE, and 50-row open-loop joint chunks. Second, two-stage training with spectral/pixel regularization, wrist dropout, uniform task sampling, and motion-weighted frame sampling reached 82.22\% clean (C2C) and 57.26\% randomized (C2R) success (69.74\% mean; 6th of 15 finalists) in organizer retesting, matching our 80-episode calibration (83.00\% C2C, 58.675\% C2R). Third, 10-episode prefixes overstated C2R at 65.40\% ($+6.73$~pp above 80 episodes, recurring in both continuations), while episode-index alignment mismatched scene seeds up to 47.2\%; scene-locked pairing across 49 tasks showed Stage~2 improved C2R by 7.21~pp (95\% CI $[3.15, 11.31]$).
+\end{abstract}
+
+\keywords{Vision-Language-Action (VLA) models, closed-loop chunked control, flow matching, bimanual manipulation, RoboTwin~2.0, evaluation calibration}
+
+\begingroup\renewcommand\thefootnote{}\footnotetext{\scriptsize $^*$Equal contribution.}\addtocounter{footnote}{-1}\endgroup
+
+% Confirm author order, affiliations, emails, TCCT PINs and team disclosure approval before submission.
+
+\section{Introduction}
+\label{sec:intro}
+
+Vision-Language-Action (VLA) models map multi-view images, natural-language instructions, and proprioception directly to multi-step robot trajectories for generalist bimanual manipulation~\cite{wu2026lingbotvla1,wu2026lingbotvla2}. On RoboTwin~2.0~\cite{chen2025robotwin2}, policies must transfer from clean tabletop scenes with seen instructions (Clean-to-Clean, C2C) to cluttered, lighting- and height-shifted scenes with unseen paraphrases (Clean-to-Randomized, C2R). Unlike Robbyant's official RoboTwin release trained jointly on clean and randomized demonstrations~\cite{robbyant2026robotwinckpt}, the Ant LingBot Embodied VLA Challenge restricted post-training strictly to clean demonstrations and determined finalist placement via top-down independent organizer re-evaluation~\cite{tianchi2026lingbot}.
+
+Despite rapid gains in large-scale VLA pretraining, recent Chinese Control Conference studies reflect complementary progress across individual manipulation building blocks—including multi-task visual policy learning~\cite{yuan2025multitask}, language-model task planning and execution~\cite{zhong2025lmtask}, dual-arm object recognition and grasping~\cite{dong2025baxter}, learning-based multi-arm motion planning~\cite{gao2024gatlstm}, and eye-in-hand visual tracking control~\cite{wang2024eyeinhand}. Yet when unifying perception, language, and dual-arm actuation inside end-to-end VLAs, competition reports often treat the policy as a black box while overlooking two practical bottlenecks. First, from a control-engineering standpoint, how high-dimensional dual-arm joint states and RGB feedback map through quantile normalization, flow-matching ordinary differential equation (ODE) integration, and multi-step open-loop chunk execution onto a 250\,Hz physics plant directly governs feedback delay and domain-shift sensitivity. Second, evaluating a policy on all 50 tasks is costly. During development we screened checkpoints using the first ten episodes per task. How closely do those scores track a longer evaluation, and when a scripted expert rejects unsolvable scenes before rollout, does the same episode index still identify the same scene across runs? These questions complement recent studies of success checkers and evaluation software~\cite{song2026phantom,chen2026faster,jiang2026benchmarking}.
+
+We study both the closed-loop control formulation and the evaluation protocol of our preliminary-round submission~\cite{wu2026lingbotvla2,tianchi2026lingbot}. Our contributions are:
+\begin{enumerate}
+    \item \textbf{Closed-loop VLA-to-actuator modeling.} We formalize the RoboTwin~2.0 control loop from tri-camera RGB and 14-DoF joint proprioception through unclipped quantile bounds, KV-cached 10-step flow-matching ODE integration, and open-loop chunk execution, clarifying the resulting intra-chunk feedback-delay trade-off.
+    \item \textbf{Clean-only post-training.} We document a two-stage recipe adapting a 6B bimanual policy to 50 tasks using zero randomized trajectories. The submitted checkpoint ranked sixth among 15 finalists in the published organizer retest.
+    \item \textbf{Evaluation budget calibration.} We compare 10-episode screening against 80 episodes per task and setting (8,000 rollouts) and against the independent organizer retest, verifying whether early C2R elevation recurs in two subsequent checkpoints.
+    \item \textbf{Scene-locked checkpoint comparisons.} We quantify how often episode indices pair different scene seeds (up to 47.2\%) under expert retry rules, then estimate checkpoint differences on shared seeds with task-level uncertainty.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Bimanual VLA Post-Training on RoboTwin~2.0.}
+RoboTwin~1.0~\cite{mu2025robotwin} (adopted in the CVPR~2025 MEIS challenge~\cite{chen2025robotwinchallenge}) and 50-task RoboTwin~2.0~\cite{chen2025robotwin2} provide dual-arm manipulation benchmarks with scripted expert data generation; RoboTwin~2.0 adds five-axis randomization (clutter, lighting, textures, table height, unseen prompts). LingBot-VLA~1.0~\cite{wu2026lingbotvla1} introduced a Mixture-of-Transformers (MoT) VLA built on Qwen2.5-VL, whereas LingBot-VLA~2.0~\cite{wu2026lingbotvla2,robbyant2026vla2code} pairs Qwen3-VL~\cite{bai2025qwen3vl} with a Mixture-of-Experts (MoE) flow-matching action expert, trained in the official codebase with Muon~\cite{liu2025muon} and auxiliary spatial-temporal teachers (LingBot-Depth~\cite{tan2026lingbotdepth} and DINO-Video). In our literature and leaderboard survey (39-entry RoboTwin~2.0 public leaderboard, Dec.\ 2026), LingBot-VLA~2.0 is absent from the public table, and no prior peer-reviewed paper evaluates 6B LingBot-VLA~2.0 post-training and C2C/C2R transfer strictly under the clean-only constraint: the original technical report~\cite{wu2026lingbotvla2} omits RoboTwin~2.0; Robbyant's official model card~\cite{robbyant2026robotwinckpt} (93.52\% clean / 92.80\% randomized, echoed in~\cite{gong2026fastvla}) trains and evaluates \emph{jointly} on clean and randomized demonstrations;~\cite{song2026phantom} only audits checker accuracy on clean rollouts of that mixed-trained release (93.9\%$\to$90.8\%); and public clean-only entries~\cite{tianchi2026lingbot,tlysanhuo2026challenge} remain engineering logs without organizer-anchored budget calibration. Rather than isolating a single visual augmentation~\cite{xu2021randconv,xu2021fact} or inference-speed architecture~\cite{gong2026fastvla}, we model the full deployed control loop and evaluate an end-to-end clean-only curriculum anchored by independent 50-task organizer testing.
+
+\textbf{Manipulation Benchmark Audits.}
+Recent studies highlight checker artifacts~\cite{song2026phantom}, implementation bugs~\cite{chen2026faster}, and broader evaluation methodology gaps~\cite{jiang2026benchmarking}, motivating standardized harnesses such as XPolicyLab~\cite{xpolicylab2026}. We complement this literature with an empirical checkpoint-selection audit quantifying finite-budget C2R prefix elevation, recurring early-window shifts, and episode-index seed desynchronization under RoboTwin's expert-filtered seed advancement.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{fig0_control_loop.pdf}
+    \caption{Closed-loop VLA-to-actuator control architecture on the RoboTwin~2.0 Aloha-AgileX plant. At each replanning instant $t_k = kH$, tri-camera observations $\mathcal{I}_k$, normalized 14-DoF states $\tilde{s}_k$, and instruction $\ell$ pass through a single Qwen3-VL prefix pass to cache $\mathcal{K}_k$. A 36-layer MoE action expert integrates a flow-matching ODE with 10 explicit Euler steps ($\Delta\tau=-0.1$) to output a 50-row absolute joint-position chunk $\hat{U}_k \in \mathbb{R}^{50\times 14}$, executed open-loop as TOPP-timed joint segments on a 250\,Hz physics loop, with success checked every physics step.}
+    \label{fig:control_loop}
+\end{figure*}
+
+\section{Control-Loop Modeling and Clean-Only Post-Training}
+\label{sec:method}
+
+\subsection{Dual-Arm Kinematics, Sensor Coupling, and Plant Dynamics}
+\label{sec:method_plant}
+
+We model the RoboTwin~2.0 \texttt{aloha-agilex} bimanual platform in SAPIEN~\cite{chen2025robotwin2} across its kinematic, sensing, and joint-servo layers (Fig.~\ref{fig:embodiment}). With the base fixed to the world frame (\texttt{fix\_root\_link=True}), each six-axis arm $a \in \{L, R\}$ with joint angles $q^a = [q_1^a,\dots,q_6^a]^\top \in \mathbb{R}^6$ and parallel-jaw gripper stroke $g^a \in [0,1]$ obeys serial-link forward kinematics:
+\begin{equation}
+    {}^B T_{\mathrm{ee}}^{(a)}(q^a) \!=\! \prod_{i=1}^{6} {}^{i-1}\!A_i^{(a)}(q_i^a) \!=\!
+    \left[\!\begin{array}{cc}
+        {}^B R_{\mathrm{ee}}^{(a)}(q^a) & {}^B p_{\mathrm{ee}}^{(a)}(q^a) \\
+        \mathbf{0}^\top & 1
+    \end{array}\!\right]\!,
+    \label{eq:fk}
+\end{equation}
+where ${}^{i-1}A_i^{(a)}(q_i^a) \in SE(3)$ denotes the $i$-th link transform and $({}^B R_{\mathrm{ee}}^{(a)}, {}^B p_{\mathrm{ee}}^{(a)})$ is the end-effector pose in base frame $\{B\}$. Stacking both arms yields the 14-DoF proprioceptive state vector:
+\begin{equation}
+    s_t = \big[\,(q_t^L)^\top,\; g_t^L,\; (q_t^R)^\top,\; g_t^R\,\big]^\top \in \mathbb{R}^{14}.
+    \label{eq:state_vec}
+\end{equation}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{fig_embodiment.pdf}
+    \caption{RoboTwin~2.0 \texttt{aloha-agilex} embodiment and tri-camera coordinate coupling. (a)~Simulated dual-arm platform with overhead and wrist D435 cameras and fixed base $\{B\}$ (platform render adapted from the RoboTwin~2.0 documentation~\cite{chen2025robotwin2}, CC~BY-NC~4.0). (b)~Kinematic transforms linking the 14-DoF proprioceptive vector $s_t$, base-mounted head camera $I^{\mathrm{top}}$, and end-effector-mounted wrist cameras $I^{\mathrm{left}}, I^{\mathrm{right}}$.}
+    \label{fig:embodiment}
+\end{figure}
+
+The tri-camera feedback $\mathcal{I}_k = (I_k^{\mathrm{top}}, I_k^{\mathrm{left}}, I_k^{\mathrm{right}})$ (captured at $320\times 240$ with $\mathrm{FOV}_y\!=\!37^\circ$ and resized to $256\times 256\times 3$) exhibits asymmetric kinematic observability. Whereas the global head camera sits on a fixed base mount ${}^W T_C^{\mathrm{top}}(\xi)$ (perturbed by table-height or camera-distance randomization when $\xi \neq 0$), each wrist camera is rigidly attached to its end-effector:
+\begin{equation}
+    {}^W T_C^{(a)}(q^a) = {}^W T_B\, {}^B T_{\mathrm{ee}}^{(a)}(q^a)\, {}^{\mathrm{ee}}T_C^{(a)}, \qquad a \in \{L, R\}.
+    \label{eq:cam_fk}
+\end{equation}
+Under wrist-camera occlusion or Stage-2 dropout, the controller must reconstruct end-effector-to-object alignment solely from ${}^W T_C^{\mathrm{top}}$ and proprioceptive forward kinematics~\eqref{eq:fk}.
+
+At the actuation layer, SAPIEN integrates rigid-body manipulator dynamics at $\Delta t_{\mathrm{sim}} = 4\,\mathrm{ms}$ (250\,Hz) under a joint-position PD servo $\tau_a = K_p^a(r^a - q^a) - K_d^a\dot{q}^a$ and exogenous scene perturbations $\xi$ ($\xi=0$ in C2C, $\xi \neq 0$ in C2R). For a commanded absolute setpoint $u_t = [(u_t^L)^\top, u_t^{g,L}, (u_t^R)^\top, u_t^{g,R}]^\top \in \mathbb{R}^{14}$, the client feeds a TOPP-timed reference $r^a$ from the current state to $u_t$ over $n_t$ physics steps ($n_t$ scaling with displacement; 50, grippers only, if TOPP fails), defining one variable-duration ($n_t\Delta t_{\mathrm{sim}}$) action step:
+\begin{equation}
+    s_{t+1} = \mathcal{P}(s_t, u_t, \xi).
+    \label{eq:plant}
+\end{equation}
+At each replanning instant $t_k = kH$ ($k \in \mathbb{Z}_{\ge 0}$, $H=50$), the client packs observation $o_k = (\mathcal{I}_k, s_k, \ell)$ with language command $\ell$ (seen templates in C2C; unseen paraphrases in C2R).
+
+\subsection{Quantile Scaling and KV-Cached Flow-Matching Policy}
+\label{sec:method_control}
+
+To unify embodiments~\cite{robbyant2026vla2code}, the preprocessor splits $s_k$ into a 12-DoF arm group $s_k^{\mathrm{arm}} = [(q_k^L)^\top, (q_k^R)^\top]^\top \in \mathbb{R}^{12}$ and a 2-DoF gripper group $s_k^{\mathrm{eff}} = [g_k^L, g_k^R]^\top \in \mathbb{R}^2$. Action trajectories over horizon $H=50$ use \emph{absolute} joint setpoints (\texttt{subtract\_state=False}), i.e., $u_j = s_{t+j+1}$ (the next recorded frame), zero-padded into $D_{\max}=55$ channels with binary masks $m_s, m_a \in \{0,1\}^{55}$ restricting loss and actuator readout to the 14 active DoFs. Because clean arm joint spans $q_{99}-q_{01} \in [1.185, 4.017]\,\mathrm{rad}$ differ markedly from gripper strokes ($[0.0, 1.0]$ across 549,787 clean frames), elementwise 1st/99th percentiles $(q_{01}^{(g)}, q_{99}^{(g)})$ define the unclipped affine normalization (\texttt{bounds\_99\_woclip}, $\epsilon=10^{-6}$):
+\begin{align}
+    \tilde{x}^{(g)} &= \mathcal{N}_g(x^{(g)}) = \frac{2\big(x^{(g)} - q_{01}^{(g)}\big)}{q_{99}^{(g)} - q_{01}^{(g)} + \epsilon} - 1, \label{eq:norm}\\
+    x^{(g)} &= \mathcal{N}_g^{-1}(\tilde{x}^{(g)}) = q_{01}^{(g)} + \frac{\tilde{x}^{(g)} + 1}{2}\big(q_{99}^{(g)} - q_{01}^{(g)} + \epsilon\big). \label{eq:unnorm}
+\end{align}
+Omitting $[-1,1]$ clipping preserves exact invertibility $\mathcal{N}_g^{-1}(\mathcal{N}_g(x))=x$ near extreme wrist limits, and SHA-256 hashes of quantile tables are matched across training and inference servers.
+
+Let $\tilde{A}_k \in \mathbb{R}^{H\times 55}$ denote the padded normalized action chunk at $t_k$. During training, flow matching interpolates $x_\tau = \tau\varepsilon + (1-\tau)\tilde{A}_k$ with Gaussian noise $\varepsilon \sim \mathcal{N}(0, I_{H\times 55})$ and target velocity $u_\tau = \varepsilon - \tilde{A}_k$ across $\tau \in [0,1]$. The Qwen3-VL prefix encoder~\cite{bai2025qwen3vl,robbyant2026vla2code} maps $(\mathcal{I}_k, \ell)$ and 8 alignment queries to cached keys/values $\mathcal{K}_k = \mathrm{KV}_{\mathrm{pre}}(Z_{\mathrm{pre}}(\mathcal{I}_k, \ell))$. Conditioned on $\mathcal{K}_k$, the 36-layer MoE action expert (top-4 of 32 routed experts plus one shared expert, width 768, AdaRMSNorm suffix conditioning on padded $\tilde{s}_k$ and $\tau$) minimizes
+\begin{equation}
+    \mathcal{L}_{\mathrm{FM}}(\theta) = \mathbb{E}_{\tau, \varepsilon, o_k, \tilde{A}_k} \Big[ \big\|\, m_a \odot \big(v_\theta(x_\tau, \tilde{s}_k, \tau, \mathcal{K}_k) - u_\tau\big)\,\big\|_1 \Big].
+    \label{eq:fmloss}
+\end{equation}
+Frozen LingBot-Depth~\cite{tan2026lingbotdepth} and DINO-Video teachers (loss weights $0.004$ each) supervise $I_k^{\mathrm{top}}$ and future visual tokens during training only.
+
+At deployment (Fig.~\ref{fig:control_loop}), the deterministic FP32 server (\texttt{use\_fp32=True}, \texttt{use\_compile=True}) evaluates $\mathcal{K}_k$ \emph{once} per chunk, draws $x_1 \sim \mathcal{N}(0, I_{H\times 55})$, and integrates the ODE from $\tau=1$ to $\tau=0$ with $M=10$ explicit Euler steps ($\Delta\tau = -0.1$, $\tau_m = 1 - 0.1m$):
+\begin{equation}
+    x_{\tau_{m+1}} = x_{\tau_m} + \Delta\tau\, v_\theta(x_{\tau_m}, \tilde{s}_k, \tau_m, \mathcal{K}_k), \quad m=0,\dots,9.
+    \label{eq:euler}
+\end{equation}
+Unnormalizing $m_a \odot x_0$ via~\eqref{eq:unnorm} yields the 50-step setpoint sequence $\hat{U}_k = [u_{0|k},\dots,u_{H-1|k}]^\top \in \mathbb{R}^{50\times 14}$ (\texttt{chunk\_ret=True}, \texttt{use\_length=50}).
+
+\subsection{Multi-Rate Chunk Execution and Intra-Chunk Feedback Delay}
+\label{sec:method_deadtime}
+
+The deployed controller forms a two-level loop: an outer vision-language loop that replans every $H=50$ action steps, and an inner loop that runs each action step as $n_t$ physics steps:
+\begin{equation}
+    s_{t_k + j + 1} = \mathcal{P}(s_{t_k + j},\, u_{j|k},\, \xi), \qquad j = 0,\dots,H-1,
+    \label{eq:chunk_exec}
+\end{equation}
+checking success after every physics step and resampling $o_{k+1}$ at $t_{k+1} = t_k + H$ if the episode continues. Defining the tracking deviation $e_{t_k+j} = s_{t_k+j} - s_{t_k+j}^*$ relative to a disturbance-free trajectory $s^*$, the resulting end-effector pose perturbation propagates through the manipulator Jacobian $J_a(q^a) = \partial\,{}^B p_{\mathrm{ee}}^{(a)}/\partial q^a$ as $\Delta p_{\mathrm{ee}}^{(a)} \approx J_a(q^a)\,\Delta q^a$. Because visual feedback $\mathcal{I}_{t_k+j}$ is absent for $1 \le j \le H-1$, contact forces $\tau_{a,\mathrm{ext}}(\xi)$, height shifts, or object slip accumulate open-loop over the $H$ action steps until the next prefix pass $\mathcal{K}_{k+1}$. While chunking amortizes 6B inference and damps high-frequency jitter, tight-clearance tasks amplify intra-chunk drift under $\xi \neq 0$, making fixed controller settings ($H=50$, $M=10$, FP32) essential for fair checkpoint comparison.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig1_pipeline_and_aug.pdf}
+    \caption{(a)~Clean-only post-training and evaluation pipeline on the 6B LingBot-VLA~2.0 backbone (zero randomized training demos); frozen LingBot-Depth and DINO-Video teachers use the top view before Fourier modulation during training only. (b)~Simulated Aloha-AgileX tri-camera inputs ($320\times 240$) comparing clean frames with Stage~1 whitelist and Stage~2 strong, Fourier, and wrist-dropout augmentations.}
+    \label{fig:pipeline}
+\end{figure*}
+
+\subsection{Clean-Only Two-Stage Post-Training Curriculum}
+\label{sec:method_curriculum}
+
+All models are fine-tuned from the public 6B LingBot-VLA~2.0 base checkpoint~\cite{wu2026lingbotvla2,robbyant2026vla2code} strictly on 50 clean demonstrations per task (2,500 trajectories, zero randomized episodes) converted into LeRobot~v3 chunks~\cite{cadene2026lerobot}, using gradient accumulation for global batch size 128, seed 42, vision LR multiplier $0.1$, and proprioceptive state noise $\sigma = 0.01$ (Fig.~\ref{fig:pipeline}):
+
+\textbf{Stage~1 (22k steps, Broad Clean-Only Adaptation):} Using a 24k-step cosine schedule with Muon~\cite{liu2025muon} (LR $1\!\times\!10^{-4}\!\to\!5\!\times\!10^{-5}$, no warmup), we take the checkpoint at step 22,000. Training applies: (i)~\emph{whitelist} pixel perturbations (color jitter, blur, noise, and random erasing) with identity probability $p_{\mathrm{id}}\!=\!0.30$ to preserve clean fidelity; and (ii)~seen-pool instruction swapping using only official seen prompts.
+
+\textbf{Stage~2 (+8k steps, Submitted \texttt{22k+8k} Checkpoint):} Resuming from Stage~1 22k, we apply 3\% warmup and decay LR from $2\times10^{-5}$ to $5\times10^{-6}$ while introducing three system-level updates:
+\begin{itemize}
+    \item \emph{Spectral appearance regularization.} On samples that are not kept pixel-identical (identity probability $p_{\mathrm{id}}\!=\!0.30$), pixel perturbations are combined with RGB Fourier amplitude modulation~\cite{xu2021fact} (branch gate $0.95$, per-camera gate $0.68$) while preserving spectral phase and DC magnitude so object geometry remains invariant under illumination and texture shifts. Auxiliary teachers observe the top view prior to Fourier modulation.
+    \item \emph{Wrist-camera feedback dropout.} We retain the global top view $I_k^{\mathrm{top}}$ and drop one wrist view with probability $0.20$ or both wrist views with probability $0.20$ (keeping all three views in $60\%$ of samples), zeroing dropped frames and masking their attention tokens consistently across current and future frames so the controller learns to close the loop from $I_k^{\mathrm{top}}$ and proprioception $s_k$ under wrist occlusion.
+    \item \emph{Uniform task and motion-weighted frame sampling.} Tasks are sampled uniformly ($1/50$ per task) instead of proportional to trajectory duration. Within each task, frames satisfying $\|u_t - s_t\|_2 < 10^{-3}$ receive sampling weight $w_t = 0.3$ (versus $1.0$ otherwise), suppressing near-static dwell segments so the MoE expert focuses capacity on active contact and transport transitions without altering~\eqref{eq:fmloss}.
+\end{itemize}
+Workers evaluate one checkpoint at a time using FP32 inference and $H=50$ on the unified NVIDIA simulation stack.
+
+\section{Experimental Setup and Recipe Progression}
+\label{sec:exp_setup}
+
+\subsection{Unified Evaluation Protocol and Independent Retest}
+\label{sec:exp_protocol}
+
+Following RoboTwin~2.0~\cite{chen2025robotwin2}, policies are evaluated across all 50 tasks under \textbf{C2C} (\texttt{demo\_clean}: clean scene + seen prompts) and \textbf{C2R} (\texttt{demo\_randomized}: randomized clutter, lighting, textures, table height + unseen prompts), reporting the 50-task equal average and C2C/C2R mean.
+
+Starting from seed~100000, RoboTwin runs a scripted expert motion planner to verify scene solvability before policy rollout, incrementing the seed upon expert failure. Our unified local protocol adopts the competition \textbf{cap-5} rule (bounding consecutive expert retries to five; exhausted attempts are logged as \texttt{NO\_SCENE} failures rather than dropped) with \texttt{seen} instructions on \texttt{demo\_clean} and \texttt{unseen} instructions on \texttt{demo\_randomized}. Earlier diagnostic runs (\texttt{main 30k}, \texttt{40k}, \texttt{40k+10k}, Stage~1 \texttt{22k}) used an uncapped \emph{old protocol} (\texttt{Old*}) whose exported \texttt{instruction\_type} logs show \texttt{unseen} instructions on both \texttt{demo\_clean} and \texttt{demo\_randomized}; we mark this protocol boundary explicitly in all tables.
+
+\textbf{Competition Rules, Ranking, and Official Result.} The preliminary round (1,855 registered teams~\cite{tianchi2026lingbot}) enforced clean-only post-training (zero randomized demos). Teams submitted local C2C/C2R scores (ours: 84.2\%/65.4\%, mean 74.8\%) and inference pipelines. Organizers screened top-down by self-reported score (favoring broader rollout coverage on near-ties, plus real-robot demos for finals) and re-evaluated candidates in a closed 50-task harness (schedule and prompts undisclosed). Standings used $(\mathrm{C2C}+\mathrm{C2R})/2$, ranking our \texttt{22k+8k} policy \textbf{6th of 15 finalists} at \textbf{82.22\% C2C}, \textbf{57.26\% C2R}, and \textbf{69.74\% mean}. Because logs record scene seeds without prompt strings, \texttt{(setting, task, seed)} alignment yields \emph{seed-matched} pairs.
+
+\subsection{Empirical Recipe Progression}
+\label{sec:exp_progression}
+
+We first compare exploratory checkpoints on a ten-task subset. We then report the main 50-task run separately. Training duration and augmentation were not varied independently.
+
+\begin{table}[t]
+\centering
+\caption{Clean-Only Recipe Progression on the Unified NVIDIA Mainline (Success \%, Zero Randomized Training Demos).}
+\label{tab:progression}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\rowcolor{tblhdr}
+\textbf{Checkpoint / Stage} & \textbf{Scope (Proto.)} & \textbf{C2C} & \textbf{C2R} & \textbf{Mean} \\
+\midrule
+\rowcolor{tblsub}
+\multicolumn{5}{@{}l}{\textit{Early 10-task diagnostics (\texttt{Old*} protocol)}} \\
+\texttt{main 30k} (no aug) & 10t $\times$ 20 ep & 72.0 & 27.0 & 49.5 \\
+\texttt{main 40k} (no aug) & 10t $\times$ 20 ep & 70.0 & 20.5 & 45.3 \\
+\texttt{40k+10k} (post-hoc aug) & 10t $\times$ 20 ep & 77.0 & 40.0 & 58.5 \\
+\texttt{40k+10k} (Ep 1--10 slice) & 10t $\times$ 10 ep & 73.0 & 44.0 & 58.5 \\
+Stage~1 \texttt{22k} (matched 10t) & 10/9t $\times$ 10 ep & 72.0 & 46.7 & 59.3 \\
+\midrule
+\rowcolor{tblsub}
+\multicolumn{5}{@{}l}{\textit{50-task mainline \& independent organizer verification}} \\
+Stage~1 \texttt{22k} (complete) & 48/49t $\times$ 10 (Old*) & 85.6 & 59.8 & 72.7 \\
+Stage~2 \texttt{22k+8k} (Submitted) & 50t $\times$ 10 (Cap-5) & 84.2 & 65.4 & 74.8 \\
+Stage~2 \texttt{22k+8k} (Submitted) & 50t $\times$ 80 (Cap-5) & 83.0 & 58.7 & 70.8 \\
+\rowcolor{tblhi}
+\textbf{Stage~2 \texttt{22k+8k} (Organizer)} & \textbf{50t (Tianchi)} & \textbf{82.22} & \textbf{57.26} & \textbf{69.74} \\
+\midrule
+\color{tblmuted}\textit{Ref.: Mixed-trained 6B~\cite{robbyant2026robotwinckpt}} & \color{tblmuted}\textit{Clean+Rand.\ train} & \color{tblmuted}\textit{93.52} & \color{tblmuted}\textit{92.80} & \color{tblmuted}\textit{93.16} \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+\par\raggedright\scriptsize
+Note: Early 10-task runs share the same first 10 tasks; Stage~1 \texttt{22k} had 9 complete C2R tasks among those 10 (10 C2C) and 48/49 complete tasks overall. \texttt{Old*} denotes uncapped expert retries and \texttt{unseen} prompts on \texttt{demo\_clean} (vs.\ \texttt{seen} under Cap-5); thus C2C is not strictly apples-to-apples across the Old*/Cap-5 boundary. Mixed-trained reference~\cite{robbyant2026robotwinckpt} uses randomized training demos and is shown for context only.
+\end{table}
+
+Table~\ref{tab:progression} summarizes the verified mainline progression:
+\begin{enumerate}
+    \item \textbf{Unaugmented checkpoints (\texttt{30k $\to$ 40k}):} On the first 10 tasks (20~ep/task), continuing unaugmented training showed no C2R gain and an inconclusive downward drift (72.0\%/27.0\% to 70.0\%/20.5\%; seed-paired C2C $124\!\to\!119/173$, $-2.89$~pp, discordant $12$/$17$; C2R $46\!\to\!39/172$, $-4.07$~pp, discordant $20$/$27$).
+    \item \textbf{Additional training with augmentation (\texttt{40k $\to$ 40k+10k}):} After 10k additional steps with pixel augmentation and seen-prompt swapping, C2R changed from 20.5\% to 40.0\% (seed-paired C2R $37\!\to\!71/174$, $+19.54$~pp, discordant $51$/$17$; C2C $121\!\to\!136/174$, $+8.62$~pp, discordant $27$/$12$).
+    \item \textbf{Augmentation from initialization.} On the first ten episodes of the diagnostic subset, comparing \texttt{40k+10k} with Stage~1 yields small differences on shared seeds (C2C $63\!\to\!65/88$, $+2.27$~pp; C2R $39\!\to\!40/84$, $+1.19$~pp). These samples do not establish equivalence.
+    \item \textbf{Stage~2 consolidation (\texttt{22k+8k}):} Adding 8k steps of spectral appearance modulation, wrist dropout, uniform task sampling, and static-frame down-weighting produced our submitted checkpoint, calibrated next.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Submitted \texttt{22k+8k}: Independent Organizer Retest vs.\ Local Budget Calibration (50 Tasks, Success \%).}
+\label{tab:main_eval}
+\scriptsize
+\setlength{\tabcolsep}{2.7pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\rowcolor{tblhdr}
+\textbf{Evaluation Source / Depth} & \textbf{Ep/Set.} & \textbf{C2C} & \textbf{C2R} & \textbf{Mean} \\
+\midrule
+\rowcolor{tblhi}
+\textbf{Organizer Retest (Rank 6/15)} & \textbf{Tianchi} & \textbf{82.22} & \textbf{57.26} & \textbf{69.74} \\
+\midrule
+Local fixed prefix $N\!=\!10$ & 500 & 84.20 & \cellcolor{tblwarn}\textbf{65.40} & 74.80 \\
+Local fixed prefix $N\!=\!20$ & 1,000 & 83.30 & 59.50 & 71.40 \\
+Local fixed prefix $N\!=\!50$ & 2,500 & 82.76 & 58.88 & 70.82 \\
+\rowcolor{tblsub}
+\textbf{Local full pool $N\!=\!80$} & \textbf{4,000} & \textbf{83.00} & \textbf{58.675} & \textbf{70.84} \\
+\midrule
+\rowcolor{tblhdr}
+\multicolumn{2}{@{}l}{\textbf{Disjoint C2R Blocks (Seed 100000)}} & \textbf{Ep 1--10} & \textbf{Ep 11--20} & \textbf{Ep 21+} \\
+\texttt{22k+8k} (80 ep; Ep~21--80) & 500/500/3k & \cellcolor{tblwarn}\textbf{65.40} & 53.60 & 58.40 \\
+\texttt{+5k} (Stage-3; Ep~21--50) & 500/500/1.5k & \cellcolor{tblwarn}\textbf{67.00} & 54.60 & 57.80 \\
+\texttt{+6k} (Stage-3; 20 ep) & 500/500 & \cellcolor{tblwarn}\textbf{63.40} & 54.20 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig2_budget_sensitivity.pdf}
+    \caption{Evaluation budget sensitivity of \texttt{22k+8k} across $N\!=\!1\dots 80$ ep/task (50 tasks, 8,000 episodes). Shaded bands show 5,000 without-replacement pool draws (IQR and 95\%); solid curves trace the fixed prefix from seed~100000; unconnected diamonds mark Tianchi organizer retest. While $N\!=\!10$ C2C lies inside its 95\% band, $N\!=\!10$ C2R (65.40\%) exceeds all 5,000 draws and is also elevated on Stage-3 \texttt{+5k} (67.00\%) and \texttt{+6k} (63.40\%).}
+    \label{fig:budget}
+\end{figure*}
+
+\section{80-Episode Calibration and Selection Audit}
+\label{sec:audit}
+
+\subsection{Organizer Validation and Short-Budget Prefix Elevation}
+\label{sec:audit_budget}
+
+Table~\ref{tab:main_eval} and Fig.~\ref{fig:budget} compare \texttt{22k+8k} across local depths ($N\!=\!1\dots 80$) against the independent Tianchi organizer retest. At $N\!=\!80$ (8,000 episodes), local C2C (83.00\%) and C2R (58.675\%) track the organizer retest (82.22\% C2C, 57.26\% C2R) with differences of $+0.78$ and $+1.415$~pp. Excluding the 21/17 dual-worker and 2/1 backfilled entries shifts 80-episode pooled means by $\le 0.07$~pp (83.05\%/58.61\%). Under cap-5 accounting, C2C skipped 1,705 expert-failed seeds (75 cap-5 episodes, 18 \texttt{NO\_SCENE}; 40.4\% on $n\!=\!57$ remaining cap-5 scenes vs.~84.0\% non-cap-5), while C2R skipped 2,300 seeds (137 cap-5 episodes, 43 \texttt{NO\_SCENE}; 22.9\% on $n\!=\!96$ remaining cap-5 scenes vs.~60.2\%); dropping \texttt{NO\_SCENE} rows instead of scoring them as failures would inflate pooled means to 83.38\% C2C / 59.31\% C2R.
+
+By contrast, the observed $N\!=\!10$ local prefix exceeds our 80-episode C2R mean by $+6.73$~pp (65.40\% vs.~58.675\%) and the organizer retest by $+8.14$~pp (57.26\%), inflating the composite mean from 70.84\% to 74.80\%. Across 5,000 without-replacement $N\!=\!10$ draws from the 80-episode pool, C2R's 95\% finite-pool band is $[55.2, 62.2]\%$ with \textbf{0/5,000} draws reaching 65.40\% (whereas C2C 84.20\% sits inside $[80.2, 85.8]\%$).
+
+Table~\ref{tab:main_eval} compares disjoint blocks. From episodes 1--10 to 11--20, C2R fell by 11.8~pp for \texttt{22k+8k}, 12.4~pp for \texttt{+5k}, and 9.2~pp for \texttt{+6k}. Later episodes averaged 58.40\% for \texttt{22k+8k} (21--80) and 57.80\% for \texttt{+5k} (21--50); \texttt{+6k} ended at episode~20. For comparison, C2C on \texttt{22k+8k} was 84.2\%, 82.4\%, 82.4\% and 83.4\% over episodes 1--10, 11--20, 21--50 and 51--80. All runs started at seed~100000 and shared a training lineage. These logs cannot separate scene order from execution order or model-specific effects.
+
+\subsection{50-Task Per-Task Performance Profile}
+\label{sec:audit_pertask}
+
+Fig.~\ref{fig:pertask} shows 80-episode per-task C2C and C2R rates across all 50 tasks for \texttt{22k+8k}. C2C averages 83.00\% (SD 17.24\%, IQR 79.1\%--96.3\%, range 35.0\%--100.0\%), while C2R spans a much wider range (mean 58.675\%, SD 25.90\%, IQR 34.1\%--78.1\%, range 8.75\%--100.0\%; mean C2C--C2R gap 24.325~pp, SD 16.56~pp). Observable 80-episode metrics illustrate three patterns:
+\begin{enumerate}
+    \item \emph{Consistently high performers:} Three tasks ({\small\texttt{grab\_roller}}, {\small\texttt{shake\_bottle}}, {\small\texttt{shake\_bottle\_\allowbreak horizontally}}) exceed 95\% success in both settings.
+    \item \emph{Large C2C--C2R drop (C2C $\ge$ 70\%, C2R $\le$ 30\%):} Four tasks show steep drops from clean to randomized settings: {\small\texttt{lift\_\allowbreak pot}} (91.3\% to 13.8\%, $-77.5$~pp), {\small\texttt{open\_\allowbreak microwave}} (80.0\% to 8.75\%, $-71.25$~pp), {\small\texttt{place\_\allowbreak can\_\allowbreak basket}} (80.0\% to 17.5\%, $-62.5$~pp), and {\small\texttt{move\_\allowbreak can\_\allowbreak pot}} (83.8\% to 21.3\%, $-62.5$~pp). Under the $H=50$ open-loop interval (Section~\ref{sec:method_deadtime}), contact or alignment errors under shifted table height or pose $\xi$ persist until the next KV-prefix replanning step, though binary logs do not isolate failure causes.
+    \item \emph{Low success in both settings (C2C $\le$ 50\%, C2R $\le$ 25\%):} Four tasks score low even on clean scenes: {\small\texttt{move\_\allowbreak stapler\_\allowbreak pad}} (35.0\%/13.8\%), {\small\texttt{stamp\_\allowbreak seal}} (47.5\%/25.0\%), {\small\texttt{put\_\allowbreak object\_\allowbreak cabinet}} (40.0\%/25.0\%), and {\small\texttt{place\_\allowbreak mouse\_\allowbreak pad}} (50.0\%/20.0\%).
+\end{enumerate}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.74\textwidth]{fig3_per_task_50.pdf}
+    \caption{Complete 50-task, 80-episode C2C and C2R profile for \texttt{22k+8k}, sorted by C2R rate. Dashed lines mark 50-task means (83.00\% C2C, 58.675\% C2R); red/purple shading marks large-drop (C2C $\ge$ 70\%, C2R $\le$ 30\%) and low-success (C2C $\le$ 50\%, C2R $\le$ 25\%) tasks.}
+    \label{fig:pertask}
+\end{figure*}
+
+\subsection{Checkpoint-Selection Audit Under Seed Desynchronization}
+\label{sec:audit_selection}
+
+Teams routinely align checkpoints by episode index (\texttt{episode 1..N}) assuming identical test scenes. Auditing three NVIDIA-stack checkpoint pairs (Table~\ref{tab:paired_audit}, Fig.~\ref{fig:pitfalls}) exposes two pitfalls.
+
+\begin{table*}[t]
+\centering
+\caption{Retrospective Seed-Aligned vs.\ Episode-Index Checkpoint Audit on the Unified NVIDIA Stack (Complete Exported Tasks).}
+\label{tab:paired_audit}
+\scriptsize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}lccrrrcc@{}}
+\toprule
+\rowcolor{tblhdr}
+\textbf{Comparison (Protocol, Depth)} & \textbf{Set.} & \textbf{Index Seed Mismatch} & \textbf{Pairs ($n$)} & \textbf{Pool $\Delta$ (pp)} & \textbf{Task $\Delta$ (pp)} & \textbf{Task 95\% CI (pp)} & \textbf{Disc.\ ($B$/$A$)} \\
+\midrule
+Stage~1 \texttt{22k} $\to$ Stage~2 \texttt{22k+8k} & C2C* & 24.8\% (119/480, 22t) & 457 (48t) & $+0.66$ & $+0.67$ & $[-3.70,\,+4.95]$ & 32 / 29 \\
+\rowcolor{tblhi}
+\textit{(Old*/Cap-5, 10 ep)} & \textbf{C2R} & 27.1\% (133/490, 22t) & 469 (49t) & \textbf{$+7.04$} & \textbf{$+7.21$} & $\mathbf{[+3.15,\,+11.31]}$ & \textbf{60 / 27} \\
+\midrule
+\rowcolor{tblsub}
+\texttt{22k+8k} vs.\ Stage-3 \texttt{+5k} & C2C & 41.7\% (1,043/2,500, 34t) & 2,355 (50t) & $-0.51$ & $-0.43$ & $[-1.56,\,+0.65]$ & 97 / 109 \\
+\rowcolor{tblsub}
+\textit{(Same cap-5, 50 ep)} & C2R & 47.2\% (1,179/2,500, 37t) & 2,354 (50t) & $+0.42$ & $+0.45$ & $[-1.19,\,+2.09]$ & 187 / 177 \\
+\midrule
+\texttt{22k+8k} vs.\ Stage-3 \texttt{+6k} & C2C & 27.1\% (271/1,000, 25t) & 945 (50t) & $-1.48$ & $-1.33$ & $[-3.17,\,+0.48]$ & 36 / 50 \\
+\textit{(Same cap-5, 20 ep)} & C2R & 30.8\% (308/1,000, 27t) & 925 (50t) & $-0.65$ & $-0.77$ & $[-3.47,\,+1.91]$ & 61 / 67 \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+\par\raggedright\scriptsize
+Note: $\Delta\!=\!B\!-\!A$. Stage~1 \texttt{22k} exports cover 48 complete C2C tasks (480 rows) and 49 complete C2R tasks (490 rows); C2C* crosses \texttt{unseen} (\texttt{Old*}) to \texttt{seen} (Cap-5) instructions. Exact \texttt{(setting, task, seed)} matching aligns scene seeds (not verbatim prompt draws). Uncertainty uses task-cluster bootstrap 95\% CIs (20,000 task resamples), reflecting across-task variation over matched scenes rather than independent training-seed variance. Disc.\ ($B$/$A$) counts pairs where only~$B$ vs.\ only~$A$ succeeded.
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.75\textwidth]{fig4_selection_pitfalls.pdf}
+    \caption{Retrospective checkpoint-selection audit on the unified NVIDIA stack. (a)~Under identical cap-5 scripts (\texttt{22k+8k} vs.\ Stage-3 \texttt{+5k}), episode-index seed mismatch rises monotonically with depth from 16.8\%--19.4\% ($N\!=\!10$) to 27.4\%--31.0\% ($N\!=\!20$) and 41.7\%--47.2\% ($N\!=\!50$). (b)~Post-hoc descriptive trajectory of seed-matched pooled differences (\texttt{+5k} minus \texttt{22k+8k}) within $\mathrm{ep}\!\le\!N$ ($N\!=\!5\dots 50$): an unadjusted early C2C dip ($-2.7$~pp at $N\!=\!7\text{--}10$, $-2.3$~pp at $N\!=\!20$) narrows to $-0.47$~pp at $N\!=\!50$ (2,332 pairs); hollow markers show Table~\ref{tab:paired_audit} full-pool task-equal deltas ($-0.43$/$+0.45$~pp, 2,355/2,354 pairs) with 50-task 95\% CIs spanning zero.}
+    \label{fig:pitfalls}
+\end{figure*}
+
+\textbf{1) Silent Episode-Index Seed Desynchronization:} Even under identical cap-5 scripts from seed~100000 on the same cluster, expert-filtered seed sequences diverged between runs (e.g., planner/GPU nondeterminism on borderline layouts), shifting subsequent episode indices. As shown in Fig.~\ref{fig:pitfalls}(a), same-protocol index mismatch between \texttt{22k+8k} and Stage-3 \texttt{+5k} rises monotonically with depth: from 16.8\% C2C / 19.4\% C2R at $N\!=\!10$, to 27.4\% / 31.0\% at $N\!=\!20$ (matching \texttt{+6k}'s 27.1\% / 30.8\% at $N\!=\!20$), and \textbf{41.7\% C2C / 47.2\% C2R} at $N\!=\!50$ (34--37 tasks)---silently pairing different scenes on nearly half of all episodes (Stage~1 vs.~Stage~2 is 24.8\% / 27.1\% at $N\!=\!10$).
+
+\textbf{2) Matching across unequal budgets:} Table~\ref{tab:paired_audit} intersects available scene seeds per task and setting rather than prefix indices (e.g., recovering 16 additional Stage~1 C2R pairs from later Stage~2 indices, 469 vs.\ 453). We average paired binary differences within each task with equal task weights and task-cluster bootstrap 95\% CIs, alongside pair-weighted pooled means; neither controls for unrecorded prompt draws.
+\begin{itemize}
+    \item \emph{Stage~1 \texttt{22k} $\to$ Stage~2 \texttt{22k+8k}:} Across 469 C2R seed-matched pairs (49 complete tasks, both using \texttt{unseen} prompts), Stage~2 is associated with a $+7.21$~pp task-equal C2R gain (pooled $+7.04$~pp, 95\%~CI $[+3.15, +11.31]$~pp; discordant $60$/$27$, winning 26 tasks vs.~10 losses, 13 ties), subject to the uncapped-vs.-cap-5 retry difference. On C2C (457 pairs, 48 tasks), the seed-matched shift is small ($+0.67$~pp, 95\%~CI $[-3.70, +4.95]$~pp; discordant $32$/$29$), but confounded by the \texttt{unseen}-to-\texttt{seen} instruction change.
+    \item \emph{Stage-3 continuation variants (\texttt{+5k}, \texttt{+6k} vs.~\texttt{22k+8k}):} Auditing \texttt{+5k} (50~ep/task; 2,355 C2C / 2,354 C2R pairs) and \texttt{+6k} (20~ep/task; 945 / 925 pairs) yields intervals spanning zero relative to \texttt{22k+8k}: \texttt{+5k} gives C2C $-0.43$~pp ($[-1.56, +0.65]$~pp) and C2R $+0.45$~pp ($[-1.19, +2.09]$~pp), while \texttt{+6k} gives C2C $-1.33$~pp ($[-3.17, +0.48]$~pp) and C2R $-0.77$~pp ($[-3.47, +1.91]$~pp). In Fig.~\ref{fig:pitfalls}(b), the post-hoc $\mathrm{ep}\!\le\!N$ trajectory of \texttt{+5k} minus \texttt{22k+8k} exhibits an unadjusted early C2C dip ($-2.7$~pp at $N\!=\!7\text{--}10$, $-2.3$~pp at $N\!=\!20$) that narrows to $-0.47$~pp by $N\!=\!50$ ($-0.51$~pp pooled / $-0.43$~pp task-equal on the full Table~\ref{tab:paired_audit} pool), illustrating how early stopping on unadjusted prefix peeks can mistake finite-sample noise for genuine checkpoint separation.
+\end{itemize}
+
+\subsection{Step-Level Settling Telemetry and Compute}
+\label{sec:audit_telemetry}
+
+To link binary outcomes to the chunked controller (Section~\ref{sec:method}), we inspect per-episode action-step logs (\texttt{steps} vs.\ \texttt{max\_steps} $\in [400, 1700]$) and training telemetry:
+\begin{enumerate}
+    \item \emph{Termination integrity and settling delay:} Every executed failure with logged steps (\textbf{656/656} C2C, \textbf{1,605/1,605} C2R; 11 \texttt{dual\_worker} rows omit step counts, and \texttt{NO\_SCENE} accounts for 2.6\% of failures) terminates at \texttt{max\_steps} with zero mid-rollout crashes. Succeeded rollouts finish in a median of \textbf{141 action steps} (3 chunks at $H\!=\!50$) in both settings (mean 191.4 / 4.32 chunks on C2C, 200.5 / 4.50 on C2R). Across \textbf{1,524} seed-matched both-succeed pairs, randomization adds $+9.98$ steps on average with a median paired delta of \textbf{0 steps} (IQR $[-8, +7]$, p90 $+33$ steps; C2R slower on 47.0\%).
+    \item \emph{Duration--drop decoupling:} Clean mean settling steps correlate negligibly with C2R ($r\!=\!-0.082$) or C2C--C2R drop ($r\!=\!-0.006$): \texttt{lift\_pot} ($105.3$ steps) and \texttt{open\_microwave} ($439.8$ steps) drop $-77.5$ and $-71.25$~pp ($4.2\times$ step ratio), pointing to contact precision rather than horizon length.
+    \item \emph{Training and evaluation budget:} On $4\times\mathrm{B200}$ GPUs, Stage~1 reached step~22,000 in $10.14\,\mathrm{h}$ ($1.66\,\mathrm{s/step}$, excluding two restarts) and Stage~2 took $4.25\,\mathrm{h}$ ($1.92\,\mathrm{s/step}$; \textbf{14.39\,h} total), with 100-step mean VLA losses falling $0.168\!\to\!0.017$ and $0.055\!\to\!0.014$; A100/L40S/H100 evaluation averaged $\sim$50 ep/h per slot.
+\end{enumerate}
+
+\subsection{Practical Protocol Recommendations}
+\label{sec:audit_rules}
+
+Separate screening from reporting: 50-episode C2R tracked our 80-episode baseline more closely than 10-episode screening (without establishing a universal threshold). Report evaluation depth, seed order, controller parameters ($H$, $M$, precision), cap-5 \texttt{NO\_SCENE} failures, scene seeds, instruction IDs, and task-equal paired differences with uncertainty.
+
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+
+\textbf{Limitations.} We evaluate one model family in simulation with one training seed per stage. Stage~2 varies learning rate, duration, sampling, and augmentation jointly, while Stage~1$\to$2 crosses retry-rule and C2C instruction-type shifts. Deployment fixes $H=50$ and $M=10$; seed matching omits unrecorded prompt text, bootstrap CIs capture task rather than seed variance, and order randomization is needed to isolate scene difficulty from order effects. SHA-256-verified episode exports and analysis scripts will be released upon acceptance.
+
+\textbf{Conclusion.} We modeled the closed-loop LingBot-VLA~2.0 pipeline on RoboTwin~2.0---from quantile bounds and KV-cached 10-step Euler ODE integration to 50-row chunk execution---and evaluated a clean-only curriculum. Without randomized demos, our policy reached 82.22\% C2C and 57.26\% C2R in organizer retesting (6th of 15 finalists). Across 8,000 local episodes (83.00\% / 58.675\%), 10-episode prefixes overstated C2R by 6.73~pp (seen across two continuations), and episode indices desynchronized up to 47.2\% of scene seeds; pinning controller parameters, depth, and scene identity is essential for reliable selection.
+
+\section*{\centering ACKNOWLEDGMENT}
+The research work was supported in part by the National Natural Science Foundation of China under Grant Nos.~62533018 and 62388101, in part by the Shanghai Jiao Tong University Decision-Making Research Project, in part by the Alibaba Beyond Cloud Program, and in part by D-Robotics Holding Limited.
+
+\balance
+\bibliographystyle{IEEEtran}
+{\footnotesize
+\bibliography{references}}
+
+\end{document}
