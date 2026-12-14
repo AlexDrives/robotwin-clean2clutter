@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://alexdrives.github.io/robotwin-clean2clutter/"><img src="https://img.shields.io/badge/Project-Webpage%20(.io)-2563eb.svg" alt="Project Page"></a>
-  <a href="docs/paper/main_control_8p.pdf"><img src="https://img.shields.io/badge/Paper-PDF%20(8%20pages)-b31b1b.svg" alt="Paper PDF"></a>
+  <a href="docs/paper/main_control_8p_noauthor.pdf"><img src="https://img.shields.io/badge/Paper-PDF%20(8%20pages)-b31b1b.svg" alt="Paper PDF"></a>
   <a href="https://github.com/YixiaJack/lingbot-competiton-fbfyfbf"><img src="https://img.shields.io/badge/Team%20Challenge%20Repo-YixiaJack%2Flingbot--competiton--fbfyfbf-0f766e.svg" alt="Team Challenge Repo"></a>
   <a href="data/nyu_exports/SHA256SUMS.txt"><img src="https://img.shields.io/badge/Data-SHA256%20Verified-059669.svg" alt="SHA256 Verified"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="License"></a>
@@ -46,7 +46,7 @@ Developed around the **RoboTwin 2.0** preliminary round of the **Ant LingBot Emb
 ├── analysis/          # Reproducible Python audit & publication figure scripts
 ├── data/nyu_exports/  # 13 SHA-256-verified episode CSVs & training telemetry (.csv.gz)
 ├── figures/           # Publication-grade PDF/PNG figures + raw augmentation frames
-├── paper/             # LaTeX source (cccconf.cls) & compiled 8-page PDF
+├── paper/             # Authorless LaTeX source (cccconf.cls) & compiled 8-page PDF
 └── docs/              # Static GitHub Pages (.io) showcase site
 ```
 

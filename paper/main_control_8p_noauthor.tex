@@ -37,12 +37,7 @@
 
 \title{From Clean Demos to Cluttered Scenes: Training and Benchmarking a Bimanual VLA on RoboTwin~2.0}
 
-\author{Junhao Liu\aref{a1}$^*$, Yixia Yu\aref{a2}$^*$, [Advisor / Team Co-authors TBD]\aref{a1}}
-
-\affiliation[a1]{School of Automation and Intelligent Sensing, Shanghai Jiao Tong University, Shanghai, China
-  \email{whichAlex@sjtu.edu.cn}}
-\affiliation[a2]{New York University Shanghai, Shanghai, China
-  \email{yy5091@nyu.edu}}
+\author{\mbox{}\vspace*{-1.4\baselineskip}}
 
 \maketitle
 
@@ -52,9 +47,7 @@ How should a vision-language-action (VLA) policy be modeled as a closed-loop dua
 
 \keywords{Vision-Language-Action (VLA) models, closed-loop chunked control, flow matching, bimanual manipulation, RoboTwin~2.0, evaluation calibration}
 
-\begingroup\renewcommand\thefootnote{}\footnotetext{\scriptsize $^*$Equal contribution.}\addtocounter{footnote}{-1}\endgroup
-
-% Confirm author order, affiliations, emails, TCCT PINs and team disclosure approval before submission.
+% Add authors, affiliations, emails, and equal-contribution footnote after acceptance / confirmation.
 
 \section{Introduction}
 \label{sec:intro}
@@ -63,7 +56,7 @@ Vision-Language-Action (VLA) models map multi-view images, natural-language inst
 
 Despite rapid gains in large-scale VLA pretraining, recent Chinese Control Conference studies reflect complementary progress across individual manipulation building blocks—including multi-task visual policy learning~\cite{yuan2025multitask}, language-model task planning and execution~\cite{zhong2025lmtask}, dual-arm object recognition and grasping~\cite{dong2025baxter}, learning-based multi-arm motion planning~\cite{gao2024gatlstm}, and eye-in-hand visual tracking control~\cite{wang2024eyeinhand}. Yet when unifying perception, language, and dual-arm actuation inside end-to-end VLAs, competition reports often treat the policy as a black box while overlooking two practical bottlenecks. First, from a control-engineering standpoint, how high-dimensional dual-arm joint states and RGB feedback map through quantile normalization, flow-matching ordinary differential equation (ODE) integration, and multi-step open-loop chunk execution onto a 250\,Hz physics plant directly governs feedback delay and domain-shift sensitivity. Second, evaluating a policy on all 50 tasks is costly. During development we screened checkpoints using the first ten episodes per task. How closely do those scores track a longer evaluation, and when a scripted expert rejects unsolvable scenes before rollout, does the same episode index still identify the same scene across runs? These questions complement recent studies of success checkers and evaluation software~\cite{song2026phantom,chen2026faster,jiang2026benchmarking}.
 
-We study both the closed-loop control formulation and the evaluation protocol of our preliminary-round submission~\cite{wu2026lingbotvla2,tianchi2026lingbot}. Our contributions are:
+We study both the closed-loop control formulation and the evaluation protocol of our preliminary-round submission~\cite{wu2026lingbotvla2,tianchi2026lingbot,fbfyfbf2026lingbot}; the project page is available at \url{https://alexdrives.github.io/robotwin-clean2clutter/}. Our contributions are:
 \begin{enumerate}
     \item \textbf{Closed-loop VLA-to-actuator modeling.} We formalize the RoboTwin~2.0 control loop from tri-camera RGB and 14-DoF joint proprioception through unclipped quantile bounds, KV-cached 10-step flow-matching ODE integration, and open-loop chunk execution, clarifying the resulting intra-chunk feedback-delay trade-off.
     \item \textbf{Clean-only post-training.} We document a two-stage recipe adapting a 6B bimanual policy to 50 tasks using zero randomized trajectories. The submitted checkpoint ranked sixth among 15 finalists in the published organizer retest.
@@ -377,7 +370,7 @@ Separate screening from reporting: 50-episode C2R tracked our 80-episode baselin
 \section{Limitations and Conclusion}
 \label{sec:conclusion}
 
-\textbf{Limitations.} We evaluate one model family in simulation with one training seed per stage. Stage~2 varies learning rate, duration, sampling, and augmentation jointly, while Stage~1$\to$2 crosses retry-rule and C2C instruction-type shifts. Deployment fixes $H=50$ and $M=10$; seed matching omits unrecorded prompt text, bootstrap CIs capture task rather than seed variance, and order randomization is needed to isolate scene difficulty from order effects. SHA-256-verified episode exports and analysis scripts will be released upon acceptance.
+\textbf{Limitations.} We evaluate one model family in simulation with one training seed per stage. Stage~2 varies learning rate, duration, sampling, and augmentation jointly, while Stage~1$\to$2 crosses retry-rule and C2C instruction-type shifts. Deployment fixes $H=50$ and $M=10$; seed matching omits unrecorded prompt text, bootstrap CIs capture task rather than seed variance, and order randomization is needed to isolate scene difficulty from order effects. The project webpage is hosted at \url{https://alexdrives.github.io/robotwin-clean2clutter/}, and our SHA-256-verified exports and audit scripts~\cite{robotwin2026clean2clutter,fbfyfbf2026lingbot} will be released upon acceptance.
 
 \textbf{Conclusion.} We modeled the closed-loop LingBot-VLA~2.0 pipeline on RoboTwin~2.0---from quantile bounds and KV-cached 10-step Euler ODE integration to 50-row chunk execution---and evaluated a clean-only curriculum. Without randomized demos, our policy reached 82.22\% C2C and 57.26\% C2R in organizer retesting (6th of 15 finalists). Across 8,000 local episodes (83.00\% / 58.675\%), 10-episode prefixes overstated C2R by 6.73~pp (seen across two continuations), and episode indices desynchronized up to 47.2\% of scene seeds; pinning controller parameters, depth, and scene identity is essential for reliable selection.
 
